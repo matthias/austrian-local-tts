@@ -15,7 +15,8 @@ struct G2PMeta: Decodable, Sendable {
 
 /// Letters to phones (apptor-tts.js G2P, with web/apptor.js splitCompounds layered on top when dictionaries are
 /// loaded). Lookups in this order: Austrian readings (accent >= 0.5: lexicon, apptor's table, Leo), then the plain ones
-/// (lexicon, Wiktionary, apptor's exceptions), then the letters-to-phonemes model. Not thread-safe: one per voice.
+/// (lexicon, Wiktionary and the anglicisms, apptor's exceptions), then the English fallback (CMUdict, any case), then the
+/// letters-to-phonemes model. Not thread-safe: one per voice.
 final class G2P {
     private let session: ORTSession
     private let meta: G2PMeta
@@ -23,14 +24,16 @@ final class G2P {
     private let lexicon: [String: String]
     private let apptorExceptions: [String: String]
     private let apptorAustrian: [String: String]
-    private let plain: DictionaryMap?
+    private let plain: [DictionaryMap]
+    private let english: WordTable?
     private let austrianDictionary: DictionaryMap?
     private let known: WordTable?
     private(set) var cache: [String: [Unit]] = [:]
     var modelRuns = 0
 
     init(session: ORTSession, meta: G2PMeta, lexicon: [String: String], exceptions: [String: String],
-         austrian: [String: String], plain: WordTable?, austrianDictionary: WordTable?, known: WordTable?) {
+         austrian: [String: String], plain: [WordTable], austrianDictionary: WordTable?, known: WordTable?,
+         english: WordTable? = nil) {
         self.session = session
         self.meta = meta
         var ids: [String: Int64] = [:]
@@ -40,15 +43,18 @@ final class G2P {
         apptorExceptions = exceptions
         apptorAustrian = austrian
         self.plain = plain.map(DictionaryMap.init)
+        self.english = english
         self.austrianDictionary = austrianDictionary.map(DictionaryMap.init)
         self.known = known
     }
 
     var splitsCompounds: Bool { known != nil && known!.count > 0 }
 
-    // the merged maps of loadApptor: exceptions = {...apptor, ...plain, ...lexicon}; austrian = {...at, ...apptor, ...lexicon}
+    // the merged maps of loadApptor: exceptions = {...apptor, ...plain, ...lexicon}, then the English fallback by
+    // w.toLowerCase(); austrian = {...at, ...apptor, ...lexicon}
     func exception(_ w: String) -> String? {
-        nonEmptyValue(lexicon[w]) ?? plain?.lookup(w) ?? nonEmptyValue(apptorExceptions[w])
+        nonEmptyValue(lexicon[w]) ?? plain.lazy.compactMap { $0.lookup(w) }.first ?? nonEmptyValue(apptorExceptions[w])
+            ?? nonEmptyValue(english?.phones(w.lowercased()))
     }
 
     func austrianEntry(_ w: String) -> String? {

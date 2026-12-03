@@ -94,15 +94,28 @@ Test page: `web/widget-test.html` (its sidebar switches the look, control and `p
 
 ## Pronunciation dictionaries
 
-apptor's letters-to-phonemes model imitates eSpeak NG, mistakes included (Melange, Legende, Musiker, Milchschaum). `dictionary` puts word lists in front of it:
+apptor's letters-to-phonemes model imitates eSpeak NG, mistakes included (Melange, Legende, Musiker, Milchschaum),
+and reads English words as German. Word lists go in front of it. `web/build.sh` downloads them from the release
+[dictionaries-1](https://github.com/matthias/tts-reader/releases/tag/dictionaries-1). Without a `dictionary` attribute
+the widget loads `anglicisms-de`, `leo-at` and `en-cmudict`; `dictionary="none"` loads none; a list replaces the
+default:
 
 ```html
-<tts-reader dictionary="models/wiktionary-de.json models/leo-at.json"></tts-reader>
+<tts-reader dictionary="models/wiktionary-de.json models/anglicisms-de.json models/leo-at.json models/en-cmudict.json"></tts-reader>
 ```
 
-| File | Built by | Words | Size (raw / gzip) | Licence |
-|---|---|---|---|---|
-| `models/wiktionary-de.json` | `scripts/build_dictionary.py` from the kaikki.org extract of German Wiktionary | 528,064 that differ from eSpeak NG, plus 106k short known words for compound splitting | 27.7 MB / about 5.5 MB | CC BY-SA 4.0 (Wiktionary) |
-| `models/leo-at.json` | `scripts/build_leo.py` from `leo.rules` of [SALB](https://github.com/m-toman/SALB) (Toman & Pucher, FTW Vienna) | 12,433 of 2+ syllables (Leo stresses every one-syllable word), Austrian standard | 0.5 MB | BSD-style (SALB `COPYING`) |
+| File | Built by | Words | Size (raw / gzip) | Default | Source, licence |
+|---|---|---|---|---|---|
+| `models/anglicisms-de.json` | `scripts/build_anglicisms.py` | 4,964 words of English origin with their forms (Server, App, Widget, Cookie, Podcast) | 0.19 MB / 0.05 MB | yes | German Wiktionary via kaikki.org, CC BY-SA 4.0 |
+| `models/leo-at.json` | `scripts/build_leo.py` | 12,433 of 2+ syllables (Leo stresses every one-syllable word), Austrian standard | 0.47 MB | yes | "Leo" of [SALB](https://github.com/m-toman/SALB) (Toman & Pucher, FTW Vienna), BSD-style |
+| `models/en-cmudict.json` | `scripts/build_english.py` | 98,184 English words that German Wiktionary does not list (WordPress, Dropbox, Firefox), in German phones; `"_fallback"` | 3.2 MB / 0.73 MB | yes | [CMUdict](https://github.com/cmusphinx/cmudict), BSD-2-Clause |
+| `models/wiktionary-de.json` | `scripts/build_dictionary.py` | 528,064 that differ from eSpeak NG, plus 106k short known words for compound splitting | 27.7 MB / about 5.5 MB | no | German Wiktionary via kaikki.org, CC BY-SA 4.0 |
 
-Order: `lexicon` attribute, apptor's Austrian readings, Leo (accent 0.5 or more), Wiktionary, apptor's exceptions, the model. Compounds no list has (Kaffeehauskultur) are split into the longest known parts, main stress on the first. The files are not in git; `build_dictionary.py` needs a checkout of [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) for its eSpeak NG comparison (see the script's docstring). Test page: `widget-test.html?dict`.
+Order: `lexicon` attribute and `lexicon-at.json`, apptor's Austrian readings, Leo (accent 0.5 or more), Wiktionary
+and the anglicisms, apptor's exceptions, the English fallback (any case: "WordPress" finds `wordpress`), the model.
+Compounds no list has (Kaffeehauskultur) are split into the longest known German parts, main stress on the first;
+English fallback words are never split. `build_dictionary.py` needs a checkout of
+[tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) for its eSpeak NG comparison, `build_anglicisms.py` and
+`build_english.py` the kaikki.org extract (see the docstrings). A site that serves the Wiktionary files shares them
+under CC BY-SA 4.0 and credits Wiktionary; the widget's settings dialog names the voice and the dictionaries. Test
+page: `widget-test.html?dict` (adds the full Wiktionary dictionary).

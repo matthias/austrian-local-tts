@@ -21,8 +21,11 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
   // The G2P model runs once per new word, on tiny inputs: always on the CPU (WASM).
   // Dictionaries (scripts/build_dictionary.py: Wiktionary; scripts/build_leo.py: Leo, "_austrian"): a plain one goes over
   // apptor's exceptions, an Austrian one under apptor's own Austrian readings (accent 0.5 or more). lexicon wins in both.
-  const plain = {}, at = {}, known = new Set();
+  // A "_fallback" one (scripts/build_english.py: English words from CMUdict, lower case) comes last, before the
+  // letters-to-phonemes model, matched in any case (WordPress -> wordpress); its words are not known German words.
+  const plain = {}, at = {}, known = new Set(), english = {};
   for (const d of await dictionaries) {
+    if (d._fallback) { for (const [w, phones] of Object.entries(d)) if (!w.startsWith("_")) english[w] = phones; continue; }
     const into = d._austrian ? at : plain;
     for (const w of (d._known || "").split(" ")) if (w) known.add(w.toLowerCase());
     for (const [w, phones] of Object.entries(d)) if (!w.startsWith("_")) {
@@ -30,8 +33,11 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
       if (w === w.toLowerCase()) into[w[0].toUpperCase() + w.slice(1)] ??= phones;   // Leo: lower case only
     }
   }
+  const merged = {...exceptions, ...plain, ...lexicon};
+  const lookup = Object.keys(english).length ? new Proxy(merged, {get: (t, w) => t[w] ??
+    (typeof w === "string" && Object.hasOwn(english, w.toLowerCase()) ? english[w.toLowerCase()] : undefined)}) : merged;
   const g2p = new G2P(ort, await ort.InferenceSession.create(g2pBytes, options("wasm")), g2pMeta,
-    {...exceptions, ...plain, ...lexicon}, {...at, ...austrian, ...lexicon});
+    lookup, {...at, ...austrian, ...lexicon});
   if (known.size) splitCompounds(g2p, known);
   const voice = new Voice(ort, await ort.InferenceSession.create(ttsBytes, options(ep)), meta, makeFrontEnd(F, g2p));
   if (vocosBytes) { status("Starte apptor-Vocos"); voice.setVocos(await ort.InferenceSession.create(vocosBytes, options(vocosEp))); }

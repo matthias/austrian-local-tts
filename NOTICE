@@ -1,12 +1,29 @@
 tts-reader
 Copyright 2026 Matthias Platzer
+Licensed under the Apache License 2.0 (LICENSE).
 
-This repository's code is licensed under the Apache License 2.0 (LICENSE).
+This software runs, and its build scripts download, the following works. They are not part of this repository's
+source; their licences apply to them.
 
-It runs, but does not contain, these third-party files (downloaded by web/build.sh and swift/scripts/):
-- apptor-tiny-tts-at v0.2 by apptor (https://huggingface.co/apptor/apptor-tiny-tts-at): speech model,
-  letters-to-phonemes model, front-end tables and apptor-tts.js under Apache-2.0; its Vocos post-filter under MIT
-  (fine-tuned from charactr/vocos-mel-24khz).
-- ONNX Runtime and ONNX Runtime Web (https://onnxruntime.ai), MIT.
-Optional pronunciation dictionaries built by scripts/: German Wiktionary (CC BY-SA 4.0) and Leo from SALB
-(https://github.com/m-toman/SALB, BSD-style licence).
+Voice
+- apptor-tiny-tts-at v0.2 by apptor (https://apptor.at, https://huggingface.co/apptor/apptor-tiny-tts-at):
+  speech model, letters-to-phonemes model (apptor-g2p-de), front-end tables and apptor-tts.js, Apache-2.0;
+  its Vocos post-filter, MIT. Built on apptor-tiny-tts and the tiny-voca architecture by n4ze3m
+  (https://github.com/n4ze3m/tiny-voca, Apache-2.0); accent trained with Mozilla Common Voice German (CC0); voices
+  synthesised with Qwen3-TTS (Apache-2.0); Vocos by Gemelo AI / charactr (https://github.com/gemelo-ai/vocos, MIT).
+- Sentence splitting (web/sentences.js, Swift Normalize.swift) is ported from tiny-voca-de by marselnenaj
+  (https://github.com/marselnenaj/tiny-voca-de, Apache-2.0).
+
+Runtime
+- ONNX Runtime and ONNX Runtime Web, Copyright Microsoft Corporation, MIT (https://onnxruntime.ai).
+
+Pronunciation dictionaries (release "dictionaries-1" of this repository, built by scripts/)
+- anglicisms-de.json, wiktionary-de.json: derived from German Wiktionary (https://de.wiktionary.org) through the
+  kaikki.org extract made with wiktextract by Tatu Ylonen. Content by the Wiktionary contributors, CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/). Changed: pronunciations converted to apptor phones and a
+  subset selected. These derived files are shared under CC BY-SA 4.0.
+- en-cmudict.json: derived from the CMU Pronouncing Dictionary (https://github.com/cmusphinx/cmudict),
+  Copyright (C) 1993-2015 Carnegie Mellon University, BSD-2-Clause (LICENSE-cmudict.txt in the release).
+  Changed: ARPAbet converted to apptor phones, words known to German Wiktionary removed.
+- leo-at.json: derived from "Leo", the Austrian German lexicon of SALB (https://github.com/m-toman/SALB) by
+  Markus Toman and Michael Pucher, FTW Telecommunications Research Center Vienna; BSD-style licence (SALB COPYING).

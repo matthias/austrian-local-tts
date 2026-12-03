@@ -38,7 +38,7 @@ const { texts } = JSON.parse(readFileSync(new URL("../ApptorTTSTests/Resources/s
 const out = { generated: "swift/Tests/Reference/make-reference.mjs", settings: [] };
 for (const dictionaries of [true, false]) {
   for (const accent of [1.3, 0]) {
-    const dicts = dictionaries ? ["models/wiktionary-de.json", "models/leo-at.json"].map(json) : [];
+    const dicts = dictionaries ? ["models/wiktionary-de.json", "models/anglicisms-de.json", "models/leo-at.json", "models/en-cmudict.json"].map(json) : [];
     const model = await loadApptor({ ort, base: file("web/").href, download: async (p) => bytes(p), json, status: () => {},
       ep: "wasm", vocosEp: "wasm", vocos: false, lexicon: lex, dictionaries: Promise.all(dicts) });
     const voice = model.voice, austrian = accent >= 0.5;

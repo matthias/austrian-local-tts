@@ -8,7 +8,9 @@
 // known.aptb (every word of every dictionary in lower case, plus each dictionary's "_known" list: the words
 // splitCompounds treats as known). Run in Node, so lower case follows JavaScript exactly as in the browser.
 //
-// Format (little endian): "APTB", u32 version (2), u32 flags (1: Austrian, 2: 16-bit phone ids), u32 entries,
+// A "_fallback" dictionary (scripts/build_english.py) gets flag 4 and adds nothing to known.aptb.
+//
+// Format (little endian): "APTB", u32 version (2), u32 flags (1: Austrian, 2: 16-bit phone ids, 4: fallback), u32 entries,
 // u32 block size, u32 blocks, u32 phones; per phone: u8 length + UTF-8; u32 block offsets[blocks + 1] from the start
 // of the entry area. Entries sorted by the UTF-8 bytes of the word, in blocks of `block size`, front-coded: u8 bytes
 // shared with the previous word (0 for a block's first), the rest of the word, 0, phone ids (u8 or u16), end mark
@@ -66,8 +68,8 @@ for (const file of inputs) {
   const into = {};
   for (const w of (d._known || "").split(" ")) if (w) known.add(w.toLowerCase());
   for (const [w, phones] of Object.entries(d)) if (!w.startsWith("_")) {   // web/apptor.js loadApptor
-    into[w] = phones; known.add(w.toLowerCase());
+    into[w] = phones; if (!d._fallback) known.add(w.toLowerCase());
   }
-  write(join(out, basename(file).replace(/\.json$/, ".aptb")), Object.entries(into), d._austrian ? 1 : 0);
+  write(join(out, basename(file).replace(/\.json$/, ".aptb")), Object.entries(into), (d._austrian ? 1 : 0) | (d._fallback ? 4 : 0));
 }
 write(join(out, "known.aptb"), [...known].map((w) => [w, ""]), 0);

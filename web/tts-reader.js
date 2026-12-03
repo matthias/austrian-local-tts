@@ -14,7 +14,7 @@
 // times BASE_SPEED), base (URL of the folder holding models/ and vendor/; default: this file's
 // folder), ep ("auto" | "webgpu" | "wasm"), highlight ("off": do not mark the sentence being read), lang ("de" | "en"),
 // dictionary (space-separated URLs of {word: "phones"} JSON files, relative to base, read before the letters-to-
-// phonemes model: models/wiktionary-de.json (scripts/build_dictionary.py), models/leo-at.json (Austrian, build_leo.py)), lexicon (URL of a JSON {word: "phones"} merged over lexicon-at.json, e.g. "m eː l ɑːˈ ŋ ʃ").
+// phonemes model; default DICTIONARIES below, "none" for none; add models/wiktionary-de.json for all of Wiktionary), lexicon (URL of a JSON {word: "phones"} merged over lexicon-at.json, e.g. "m eː l ɑːˈ ŋ ʃ").
 // keys ("off": no Tab / Shift+Tab / Esc), click ("off": clicking the text does not jump there).
 // Look: icon ("off": no play/pause symbol), label ("off": no "Vorlesen" text; one of the two always stays), note (the hint and
 // status line under the button: "always" (default; "on" too) | "active" (while active, see below) | "off"; idle it says
@@ -75,6 +75,9 @@ const SKIP = "nav,aside,form,script,style,noscript,template,button,select,textar
 // Voices F2 (0) and M2 (1) of apptor-tiny-tts-at. TUNING: per-voice defaults of the accent, melody and pitch
 // attributes. Accent above 1 and a lower pitch for F2 both sounded metallic.
 const TUNING = [{accent: 1, melody: 1, pitch: 0}, {accent: 1, melody: 1, pitch: 0}];
+// Pronunciation dictionaries loaded when the page sets no dictionary attribute (3.9 MB, ~0.9 MB gzip; web/build.sh):
+// English loanwords from Wiktionary, the Austrian Leo lexicon and English words from CMUdict as the last resort.
+const DICTIONARIES = "models/anglicisms-de.json models/leo-at.json models/en-cmudict.json";
 const SENTENCE_GAP = 0.12;          // seconds between sentences of one block (0.35 between blocks)
 const TEXT = {
   de: {play: "Vorlesen", pause: "Pause", resume: "Weiter", female: "Weibliche Stimme", male: "Männliche Stimme",
@@ -94,7 +97,8 @@ const TEXT = {
     howClick: ["Klick oder Tipp auf einen Absatz", "liest ab dort"],
     howWhile: "Während des Vorlesens",
     howSaved: "Stimme und Tempo werden in diesem Browser gespeichert.",
-    about: "Synthetische Stimme, erzeugt in Ihrem Browser: Der Text verlässt das Gerät nicht. Beim ersten Vorlesen werden die Sprachmodelle einmalig geladen (einige 10 MB)."},
+    about: "Synthetische Stimme, erzeugt in Ihrem Browser: Der Text verlässt das Gerät nicht. Beim ersten Vorlesen werden die Sprachmodelle einmalig geladen (einige 10 MB).",
+    credit: 'Stimme: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> von apptor (Apache-2.0) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/tts-reader" target="_blank" rel="noopener">tts-reader</a>'},
   en: {play: "Read aloud", pause: "Pause", resume: "Resume", female: "Female voice", male: "Male voice",
     speed: "Speed", note: "Synthetic voice", idle: "Listen to this text", loading: "Loading voice", download: "Downloading voice …",
     starting: "Starting voice …", first: "Preparing the first sentence …",
@@ -112,7 +116,8 @@ const TEXT = {
     howClick: ["Click or tap a paragraph", "reads from there"],
     howWhile: "While reading",
     howSaved: "Voice and speed are saved in this browser.",
-    about: "Synthetic voice, made in your browser: the text does not leave the device. The first time, the speech models are downloaded once (some 10 MB)."},
+    about: "Synthetic voice, made in your browser: the text does not leave the device. The first time, the speech models are downloaded once (some 10 MB).",
+    credit: 'Voice: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> by apptor (Apache-2.0) · Dictionaries: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/tts-reader" target="_blank" rel="noopener">tts-reader</a>'},
 };
 const OFF = /^(off|false|0|no)$/i;
 const mb = (bytes) => { const v = bytes / 1e6; return v.toLocaleString("de", {maximumFractionDigits: v < 10 ? 1 : 0}); };
@@ -399,6 +404,8 @@ dialog .saved { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 dialog kbd { display: inline-block; font: 12px/1.4 ui-monospace, monospace; padding: 0 6px; white-space: nowrap; color: var(--fg);
   border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent); border-bottom-width: 2px; border-radius: 5px; }
 dialog .about { font-size: 12px; color: var(--muted); margin: 16px 0 0; }
+dialog .credit { margin-top: 6px; }
+dialog .credit a { color: inherit; }
 dialog .close { width: 32px; padding: 0; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .progress.busy { animation: none; width: 100%; opacity: .5; }
   *, dialog::backdrop { animation: none !important; transition: none !important; } }
@@ -432,6 +439,11 @@ class TTSReader extends HTMLElement {
 
   get t() { return TEXT[this.lang === "en" ? "en" : "de"]; }
   get lang() { return (this.getAttribute("lang") || document.documentElement.lang || "de").startsWith("en") ? "en" : "de"; }
+  /** The dictionary attribute: absent = DICTIONARIES; "none" (or "off") = none. */
+  get dictionaries() {
+    const a = this.getAttribute("dictionary");
+    return a === null ? DICTIONARIES : OFF.test(a) || /^\s*none\s*$/i.test(a) ? "" : a;
+  }
   get useVocos() { return !OFF.test(this.getAttribute("vocos") ?? ""); }
   get useHighlight() { return !OFF.test(this.getAttribute("highlight") ?? ""); }
   get useKeys() { return !OFF.test(this.getAttribute("keys") ?? ""); }
@@ -495,6 +507,7 @@ class TTSReader extends HTMLElement {
           </fieldset>
           <h3>${t.howTitle}</h3><table class="how"></table>
           <p class="about">${t.about}</p>
+          <p class="about credit">${t.credit}</p>
         </form>
       </dialog>`;
     this.$ = (s) => root.querySelector(s);
@@ -571,7 +584,7 @@ class TTSReader extends HTMLElement {
   /** The files this reader's load downloads (depends on vocos, ep, dictionary; WebGPU is asked once). */
   async files() {
     const gpu = await usesWebGPU(this.getAttribute("ep") || "auto");
-    return plan({vocos: this.useVocos, gpu, dictionary: this.getAttribute("dictionary") || ""});
+    return plan({vocos: this.useVocos, gpu, dictionary: this.dictionaries});
   }
 
   /** reader.cached: {state: "none" | "partial" | "all", bytes, total} (bytes in the Cache API). null until known: with
@@ -908,7 +921,7 @@ class TTSReader extends HTMLElement {
       lexicon(this.getAttribute("lexicon")).then((lexicon) =>
         e.worker.postMessage({type: "load", base, vocos: this.useVocos,
           ep: this.getAttribute("ep") || "auto", vocosEp: this.getAttribute("ep") || "auto", lexicon,
-          dictionary: this.getAttribute("dictionary") || null}));
+          dictionary: this.dictionaries || null}));
     });
     return e.loading;
   }

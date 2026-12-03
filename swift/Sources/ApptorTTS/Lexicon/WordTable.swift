@@ -6,6 +6,8 @@ public final class WordTable: @unchecked Sendable {
     public let url: URL
     public let count: Int
     public let isAustrian: Bool
+    /// English fallback (scripts/build_english.py): asked last, in lower case.
+    public let isFallback: Bool
     private let data: Data
     private let wide: Bool
     private let blockSize: Int
@@ -26,6 +28,7 @@ public final class WordTable: @unchecked Sendable {
         }
         let flags = u32(8)
         isAustrian = flags & 1 != 0
+        isFallback = flags & 4 != 0
         wide = flags & 2 != 0
         count = u32(12)
         blockSize = u32(16)

@@ -182,8 +182,10 @@ struct ReaderView: View {
             Toggle("Vocos-Nachfilter", isOn: Binding(get: { settings.vocos }, set: { settings.vocos = $0; apply() }))
             Button("Standard der Stimme") { setSpeaker(settings.speaker) }
             if case let .failed(message) = player.state { Text(message).foregroundStyle(.red).font(.caption) }
-            Text("Synthetische Stimme (apptor-tiny-tts-at). Tippe auf einen Satz, um dort weiterzulesen.")
+            Text("Synthetische Stimme. Tippe auf einen Satz, um dort weiterzulesen.")
                 .font(.caption).foregroundStyle(.secondary)
+            Text("Stimme: [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) von [apptor](https://apptor.at) (Apache-2.0, Vocos MIT) · ONNX Runtime (Microsoft, MIT) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMU Pronouncing Dictionary (BSD), SALB Leo (BSD) · [tts-reader](https://github.com/matthias/tts-reader)")
+                .font(.caption2).foregroundStyle(.secondary)
         }
     }
 

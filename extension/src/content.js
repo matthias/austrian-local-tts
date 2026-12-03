@@ -147,7 +147,7 @@ function show() {
   reader = new defined["tts-reader"]();
   reader.setAttribute("selector", `[${ROOT}]`);
   reader.setAttribute("controls", "voice speed");           // play/pause, voice and speed from the start
-  reader.setAttribute("dictionary", "models/wiktionary-de.dict models/leo-at.json");
+  reader.setAttribute("dictionary", "models/wiktionary-de.dict models/leo-at.json models/en-cmudict.dict");
   note = document.createElement("div");
   css(note, {display: "none", "max-width": "280px", margin: "0 0 6px", padding: "8px 12px", "border-radius": "12px", font: "13px/1.35 system-ui, sans-serif",
     background: dark ? "#3a2a00" : "#fff4ce", color: dark ? "#ffe8a3" : "#4a3800", "box-shadow": "0 4px 18px rgba(0,0,0,.28)"});

@@ -17,6 +17,6 @@ for f in apptor-tiny-tts-at.onnx apptor-tiny-tts-at.json apptor-g2p-de.onnx appt
 done
 cp "$ROOT/web/lexicon-at.json" "$OUT/"
 DICTS=""
-for f in wiktionary-de.json leo-at.json; do [ -f "$ROOT/web/models/$f" ] && DICTS="$DICTS $ROOT/web/models/$f"; done
+for f in wiktionary-de.json anglicisms-de.json leo-at.json en-cmudict.json; do [ -f "$ROOT/web/models/$f" ] && DICTS="$DICTS $ROOT/web/models/$f"; done
 if [ -n "$DICTS" ]; then node "$ROOT/swift/scripts/build-tables.mjs" $DICTS --out "$OUT"; else echo "no dictionaries: none built"; fi
 du -sh "$OUT"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the extension from src/ and ../web/ into dist/chrome, dist/firefox and dist/safari (same files, own manifest).
-# Needs Node (npx fetches esbuild) and ../web/models, ../web/vendor (../web/build.sh, scripts/build_dictionary.py,
-# scripts/build_leo.py). Nothing under ../web/ is changed.
+# Needs Node (npx fetches esbuild) and ../web/models, ../web/vendor (../web/build.sh, which also fetches the
+# dictionaries). Nothing under ../web/ is changed.
 #   ./build.sh            all three
 #   ./build.sh chrome     one of chrome | firefox | safari
 set -euo pipefail
@@ -10,7 +10,7 @@ WEB=../web
 ESBUILD="npx --yes esbuild@0.25.12"
 BROWSERS=${*:-chrome firefox safari}
 
-for f in models/apptor/apptor-tiny-tts-at.onnx models/wiktionary-de.json models/leo-at.json vendor/ort.wasm.min.mjs vendor/apptor/apptor-tts.js; do
+for f in models/apptor/apptor-tiny-tts-at.onnx models/wiktionary-de.json models/leo-at.json models/en-cmudict.json vendor/ort.wasm.min.mjs vendor/apptor/apptor-tts.js; do
   [ -f "$WEB/$f" ] || { echo "missing $WEB/$f (see the comment at the top of this script)" >&2; exit 1; }
 done
 
@@ -36,6 +36,8 @@ for browser in $BROWSERS; do
   # .dict, not .json: Mozilla's linter refuses to parse a JSON file of this size (FILE_TOO_LARGE)
   cp "$WEB/models/wiktionary-de.json" "$out/web/models/wiktionary-de.dict"
   cp "$WEB/models/leo-at.json" "$out/web/models/"
+  cp "$WEB/models/en-cmudict.json" "$out/web/models/en-cmudict.dict"
+  cp ../NOTICE ../LICENSE "$out/"; [ ! -f "$WEB/models/LICENSE-cmudict.txt" ] || cp "$WEB/models/LICENSE-cmudict.txt" "$out/web/models/"
   cp -R "$WEB/vendor/apptor" "$out/web/vendor/apptor"
   cp "$WEB"/vendor/ort.{wasm,webgpu}.min.mjs "$WEB"/vendor/ort-wasm-simd-threaded.{mjs,wasm} \
      "$WEB"/vendor/ort-wasm-simd-threaded.asyncify.{mjs,wasm} "$out/web/vendor/"

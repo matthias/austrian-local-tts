@@ -202,12 +202,14 @@ Size on disk:
 
 | Part | Licence | What you must do |
 |---|---|---|
-| apptor-tiny-tts-at v0.2 (speech model, letters-to-phonemes model, exception tables) | Apache-2.0; the model card says commercial use is allowed | Ship the licence text; no NOTICE file exists. Training data: Common Voice German (CC0) and synthetic voices made with Qwen3-TTS (Apache-2.0); the letters-to-phonemes model was trained on eSpeak NG readings (the model, not eSpeak, ships). |
+| apptor-tiny-tts-at v0.2 by [apptor](https://apptor.at) (speech model, letters-to-phonemes model, exception tables; built on [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m) | Apache-2.0; the model card says commercial use is allowed | Ship the licence text and credit apptor; no NOTICE file exists. Training data: Common Voice German (CC0) and synthetic voices made with Qwen3-TTS (Apache-2.0); the letters-to-phonemes model was trained on eSpeak NG readings (the model, not eSpeak, ships). |
 | apptor-vocos-de.int8 | MIT (fine-tuned from charactr/vocos-mel-24khz) | Ship the MIT notice. |
 | ONNX Runtime 1.32.0 | MIT, plus third-party notices | Ship `Vendor/onnxruntime-LICENSE.txt` and `onnxruntime-ThirdPartyNotices.txt`. |
 | wiktionary-de.aptb (from de.wiktionary via kaikki.org) | CC BY-SA 4.0 | Credit Wiktionary (e.g. "Pronunciations from Wiktionary, CC BY-SA 4.0" with a link) in the app's acknowledgements. The table is a derived work: it must stay available under CC BY-SA 4.0. This applies to the data file, not to the app's code. |
+| anglicisms-de.aptb (German Wiktionary, words of English origin) | CC BY-SA 4.0 | As wiktionary-de.aptb. |
+| en-cmudict.aptb (CMU Pronouncing Dictionary, github.com/cmusphinx/cmudict) | BSD-2-Clause, © 1993–2015 Carnegie Mellon University | Keep the copyright notice and licence text (`LICENSE-cmudict.txt` in the release dictionaries-1) in the acknowledgements. |
 | leo-at.aptb (Leo, SALB, FTW Vienna / University of Edinburgh, Toman & Pucher; github.com/m-toman/SALB `data/leo.rules`) | BSD-style | Keep its copyright notice and licence text in the acknowledgements. |
-| lexicon-at.json, this library | this repository's | |
+| lexicon-at.json, this library | Apache-2.0 (this repository, see NOTICE) | Credit apptor for the voice ("Voice: apptor-tiny-tts-at by apptor") in the acknowledgements. |
 
 num2words (LGPL) is used only by apptor's Python tools and is not part of this library. Nothing here uses eSpeak NG
 (GPL).

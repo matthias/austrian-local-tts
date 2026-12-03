@@ -15,8 +15,8 @@ on any site. Speech is made inside the browser; no page text and no request leav
 ./build.sh
 ```
 
-Needs Node (`npx` fetches esbuild) and the files of `../web/build.sh`, `scripts/build_dictionary.py` and
-`scripts/build_leo.py` under `../web/models` and `../web/vendor`. Output: `dist/chrome`, `dist/firefox`, `dist/safari`
+Needs Node (`npx` fetches esbuild) and the files of `../web/build.sh` (models, ONNX Runtime and the dictionaries)
+under `../web/models` and `../web/vendor`. Output: `dist/chrome`, `dist/firefox`, `dist/safari`
 (117 MB each, not in git). `./build.sh chrome` builds one. Nothing under `web/` is changed; run the build again after
 `web/` changes.
 
@@ -169,3 +169,12 @@ Not verified: sound by ear (both browsers ran headless), the `Alt+Shift+V` short
 Gemini Nano itself (the test browser has no model), branded Chrome/Edge, Safari at run time, github.com itself (it
 answered 404 to this machine; docs.github.com has the stricter CSP). Two headless browsers running at the same time
 kept Firefox's audio from starting; alone it starts within 0.1 s.
+
+## Credits
+
+Voice: [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) by [apptor](https://apptor.at)
+(Apache-2.0; its Vocos MIT), built on [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m. Runtime: ONNX
+Runtime Web (Microsoft, MIT). Dictionaries: German Wiktionary via kaikki.org (CC BY-SA 4.0), CMU Pronouncing
+Dictionary (Carnegie Mellon University, BSD-2-Clause), SALB "Leo" (Toman & Pucher, FTW Vienna, BSD-style). Every
+build carries `NOTICE`, `LICENSE` and the licence texts of the parts; full list in the repository's
+[NOTICE](../NOTICE).

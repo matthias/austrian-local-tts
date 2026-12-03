@@ -57,7 +57,7 @@
   </div>
 
   <h2>Die Stimme</h2>
-  <p>Gesprochen wird mit apptor-tiny-tts-at, einem kleinen Sprachmodell von apptor mit 4,5 Millionen Parametern. Es kennt eine weibliche und eine männliche Stimme und einen Regler für den Akzent: von Hochdeutsch bis Österreichisch. Zahlen, Datumsangaben, Uhrzeiten und römische Ziffern werden ausgeschrieben, beim österreichischen Akzent mit den österreichischen Formen: aus „3.1.2025“ wird dann ein Datum im „Jänner“.</p>
+  <p>Gesprochen wird mit apptor-tiny-tts-at, einem kleinen Sprachmodell von apptor mit 4,5 Millionen Parametern. Es kennt eine weibliche und eine männliche Stimme und einen Regler für den Akzent: von Hochdeutsch bis Österreichisch. Zahlen, Datumsangaben, Uhrzeiten und römische Ziffern werden ausgeschrieben, beim österreichischen Akzent mit den österreichischen Formen: aus „3.1.2025“ wird dann ein Datum im „Jänner“. Fachbegriffe wie iOS, macOS oder Megabyte stehen in einer eigenen Liste; englische Wörter, die kein deutsches Wörterbuch kennt, werden englisch gelesen.</p>
   <p>Im Browser läuft das Modell mit ONNX Runtime Web, auf der Grafikkarte, wenn es eine gibt, sonst auf dem Prozessor. Auf iPhone, iPad und Mac rechnet dieselbe Datei mit ONNX Runtime, ohne Netz.</p>
 
   <h2 id="web">Auf einer Webseite</h2>
@@ -82,19 +82,27 @@ let tts = try await ApptorTTS.load(resources: .bundled())
 let player = SpeechPlayer(tts: tts)
 player.play("Eine Melange und einen Topfenstrudel, bitte.")</pre>
 
-  <h2>Lizenzen</h2>
+  <h2>Dank</h2>
+  <p>Dieses Projekt steht auf der Arbeit anderer. Die Stimme stammt von apptor, die Wörterbücher aus Wiktionary, dem CMU-Aussprachewörterbuch und dem österreichischen Lexikon „Leo“.</p>
   <table data-tts="off">
-    <tr><th>Teil</th><th>Lizenz</th></tr>
-    <tr><td>Dieser Code (Widget, Erweiterung, Swift-Paket)</td><td>Apache-2.0</td></tr>
-    <tr><td><a href="https://huggingface.co/apptor/apptor-tiny-tts-at">apptor-tiny-tts-at</a>: Sprachmodell, Laut-Modell, <code>apptor-tts.js</code></td><td>Apache-2.0</td></tr>
-    <tr><td>Vocos-Nachfilter von apptor</td><td>MIT</td></tr>
-    <tr><td><a href="https://onnxruntime.ai">ONNX Runtime</a></td><td>MIT</td></tr>
+    <tr><th>Teil</th><th>Von</th><th>Lizenz</th></tr>
+    <tr><td><a href="https://huggingface.co/apptor/apptor-tiny-tts-at">apptor-tiny-tts-at</a> v0.2: Stimme, Laut-Modell, <code>apptor-tts.js</code>, Vocos-Nachfilter (<a href="https://tiny-tts.apptor.at">ausprobieren</a>)</td><td><a href="https://apptor.at">apptor</a></td><td>Apache-2.0, Vocos MIT</td></tr>
+    <tr><td><a href="https://github.com/n4ze3m/tiny-voca">tiny-voca</a>: Modell-Architektur</td><td>n4ze3m</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/marselnenaj/tiny-voca-de">tiny-voca-de</a>: Satztrennung</td><td>marselnenaj</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://github.com/gemelo-ai/vocos">Vocos</a></td><td>Gemelo AI</td><td>MIT</td></tr>
+    <tr><td><a href="https://commonvoice.mozilla.org">Mozilla Common Voice</a>: Aufnahmen für den Akzent</td><td>Common-Voice-Mitwirkende</td><td>CC0</td></tr>
+    <tr><td><a href="https://onnxruntime.ai">ONNX Runtime</a></td><td>Microsoft</td><td>MIT</td></tr>
+    <tr><td><a href="https://de.wiktionary.org">Wiktionary</a> über <a href="https://kaikki.org">kaikki.org</a>: Aussprache von Lehnwörtern</td><td>Wiktionary-Mitwirkende, Tatu Ylonen</td><td>CC BY-SA 4.0</td></tr>
+    <tr><td><a href="https://github.com/cmusphinx/cmudict">CMU Pronouncing Dictionary</a>: englische Wörter</td><td>Carnegie Mellon University</td><td>BSD-2-Clause</td></tr>
+    <tr><td><a href="https://github.com/m-toman/SALB">SALB</a> „Leo“: österreichische Aussprache</td><td>Markus Toman, Michael Pucher (FTW Wien)</td><td>BSD</td></tr>
+    <tr><td>Dieser Code: Widget, Erweiterung, Swift-Paket</td><td><a href="https://github.com/matthias/tts-reader">tts-reader</a></td><td>Apache-2.0</td></tr>
   </table>
+  <p>Die aus Wiktionary abgeleiteten Wörterbücher stehen unter CC BY-SA 4.0, alle Hinweise in der Datei <a href="https://github.com/matthias/tts-reader/blob/main/NOTICE">NOTICE</a>.</p>
   <p>Die Stimme ist synthetisch. Der Knopf sagt das auch: Während er liest, steht darunter „Synthetische Stimme“.</p>
 </article>
 </main>
 <footer data-tts="off">
-  <span>tts-reader · Apache-2.0 · Stimme: apptor-tiny-tts-at von apptor</span>
+  <span>tts-reader · Apache-2.0 · Stimme: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at">apptor-tiny-tts-at</a> von <a href="https://apptor.at">apptor</a> · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo</span>
 </footer>
 </body>
 </html>

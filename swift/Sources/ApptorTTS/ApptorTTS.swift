@@ -162,18 +162,19 @@ public final class ApptorTTS: @unchecked Sendable {
         for (w, phones) in merged where !w.hasPrefix("_") {
             for v in [w.lowercased(), w.jsCapitalizedLower, w.uppercased(), w] { lexicon[v] = phones }
         }
-        var plain: WordTable?, austrian: WordTable?, known: WordTable?
+        var plain: [WordTable] = [], austrian: WordTable?, known: WordTable?, english: WordTable?
         if let d = resources.dictionaries {
             for url in try FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)
             where url.pathExtension == "aptb" {
                 let t = try WordTable(url: url)
-                if url.lastPathComponent == "known.aptb" { known = t } else if t.isAustrian { austrian = t } else { plain = t }
+                if url.lastPathComponent == "known.aptb" { known = t } else if t.isFallback { english = t }
+                else if t.isAustrian { austrian = t } else { plain.append(t) }
             }
         }
         let g2pSession = try ORTSession(path: try file("apptor-g2p-de.onnx"), threads: 1)
         let g2p = G2P(session: g2pSession, meta: try json("apptor-g2p-de.json", G2PMeta.self), lexicon: lexicon,
                       exceptions: try words("exceptions-de.json"), austrian: try words("austrian-de.json"),
-                      plain: plain, austrianDictionary: austrian, known: known)
+                      plain: plain, austrianDictionary: austrian, known: known, english: english)
         phonemizer = Phonemizer(tables: tables, g2p: g2p, maxTokens: meta.max_tokens)
         let tts = try ORTSession(path: try file("apptor-tiny-tts-at.onnx"), threads: options.threads)
         let vocos = options.loadVocos ? try ORTSession(path: try file("apptor-vocos-de.int8.onnx"), threads: options.threads) : nil

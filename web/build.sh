@@ -4,8 +4,10 @@
 #   models/apptor/   apptor-tiny-tts-at v0.2 from Hugging Face (speech model, letters-to-phonemes model, its Vocos,
 #                    front-end tables), pinned to the revision this widget was tested with
 #   vendor/apptor/   apptor-tts.js (its front end and synthesis, Apache-2.0) and its LICENSE
+#   models/*.json    pronunciation dictionaries from this repo's release "dictionaries-1" (built by scripts/; licences
+#                    in the release notes and NOTICE): anglicisms-de, en-cmudict, leo-at (loaded by default, 3.9 MB),
+#                    wiktionary-de (27.7 MB, only with the dictionary attribute)
 #   models/files.json  file sizes for the widget's download bar (manifest.py)
-# Optional pronunciation dictionaries: scripts/build_dictionary.py, scripts/build_leo.py (then run manifest.py again).
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p models/apptor vendor/apptor
@@ -22,5 +24,8 @@ done
 for f in frontend-de.json exceptions-de.json austrian-de.json; do curl -sfL -o models/apptor/$f $HF/web/$f; done
 curl -sfL -o vendor/apptor/apptor-tts.js $HF/web/apptor-tts.js
 curl -sfL -o vendor/apptor/LICENSE $HF/LICENSE
+DICT=https://github.com/matthias/tts-reader/releases/download/dictionaries-1
+for f in anglicisms-de.json en-cmudict.json leo-at.json wiktionary-de.json; do curl -sfL -o models/$f $DICT/$f; done
+curl -sfL -o models/LICENSE-cmudict.txt $DICT/LICENSE-cmudict.txt
 python3 manifest.py
 du -sh models vendor
