@@ -13,7 +13,6 @@ TMP=$(mktemp -d)
 (cd "$TMP" && npm init -y >/dev/null && npm install -s onnxruntime-web@1.31.1)
 D=$TMP/node_modules/onnxruntime-web/dist
 cp $D/ort.wasm.min.mjs $D/ort.webgpu.min.mjs $D/ort-wasm-simd-threaded.{mjs,wasm} $D/ort-wasm-simd-threaded.asyncify.{mjs,wasm} vendor/
-cp $TMP/node_modules/onnxruntime-web/LICENSE vendor/onnxruntime-LICENSE
 rm -rf "$TMP"
 REV=e28eb444250b4d06162e6ba8e5090c4284345913
 HF=https://huggingface.co/apptor/apptor-tiny-tts-at/resolve/$REV
