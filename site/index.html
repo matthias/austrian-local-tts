@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tts-reader – Texte auf Österreichisch vorlesen, im Browser und auf dem Gerät</title>
+<meta name="description" content="Ein Vorlese-Knopf für Webseiten, eine Browser-Erweiterung und eine Swift-Bibliothek für iOS und macOS. Österreichisches Deutsch mit apptor-tiny-tts-at, ganz ohne Server.">
+<script type="module" src="web/tts-reader.js"></script>
+<style>
+  :root { --fg: #1d1d1f; --muted: #6e6e73; --bg: #fbfbf8; --panel: #fff; --line: #0000001a; --accent: #b3261e; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8e8e6; --muted: #9a9a9f; --bg: #141414; --panel: #1e1e20; --line: #ffffff1f; --accent: #ff6b5e; } }
+  body { margin: 0; color: var(--fg); background: var(--bg); font: 18px/1.65 Georgia, "Iowan Old Style", serif; }
+  a { color: var(--accent); }
+  .top, footer { font: 14px system-ui, -apple-system, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px 24px;
+    display: flex; gap: 20px; align-items: center; }
+  .top strong { margin-right: auto; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 24px 48px; }
+  h1 { font-size: 44px; line-height: 1.1; margin: 48px 0 8px; letter-spacing: -.01em; }
+  .lead { font-size: 21px; color: var(--muted); margin: 0 0 20px; }
+  h2 { font: 600 24px/1.3 system-ui, -apple-system, sans-serif; margin: 56px 0 8px; }
+  h3 { font: 600 18px/1.3 system-ui, -apple-system, sans-serif; margin: 28px 0 4px; }
+  pre { font: 13.5px/1.5 ui-monospace, Menlo, monospace; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  code { font: .85em ui-monospace, Menlo, monospace; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 24px 0;
+    font: 15px/1.45 system-ui, -apple-system, sans-serif; }
+  .cards a { display: block; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+    color: inherit; text-decoration: none; }
+  .cards a:hover { border-color: var(--accent); }
+  .cards b { display: block; margin-bottom: 2px; }
+  .cards span { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font: 15px/1.45 system-ui, -apple-system, sans-serif; }
+  td, th { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  footer { color: var(--muted); border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="top" data-tts="off">
+  <strong>tts-reader</strong>
+  <a href="web/widget-test.html">Konfigurator</a>
+  <a href="https://github.com/matthias/tts-reader">GitHub</a>
+</header>
+<main>
+<article>
+  <h1>Texte auf Österreichisch vorlesen lassen</h1>
+  <p class="lead">Ein Vorlese-Knopf für Webseiten, eine Browser-Erweiterung und eine Bibliothek für iOS und macOS. Die Stimme läuft auf dem Gerät: kein Server, kein Konto, kein Text verlässt den Browser.</p>
+  <tts-reader selector="article" exclude=".cards, table"></tts-reader>
+
+  <p>Drücken Sie auf „Vorlesen“, und diese Seite wird Satz für Satz gelesen. Beim ersten Mal lädt der Browser die Stimme, rund 80 Megabyte. Danach liegt sie im Cache, und das Vorlesen beginnt in einem Bruchteil einer Sekunde.</p>
+
+  <div class="cards" data-tts="off">
+    <a href="#web"><b>Webseiten</b><span>Ein Element oder ein Skript-Tag</span></a>
+    <a href="#erweiterung"><b>Browser-Erweiterung</b><span>Chrome, Firefox, Safari</span></a>
+    <a href="#swift"><b>iOS und macOS</b><span>Swift-Paket mit Demo-App</span></a>
+    <a href="web/widget-test.html"><b>Konfigurator</b><span>Aussehen einstellen, Code kopieren</span></a>
+  </div>
+
+  <h2>Die Stimme</h2>
+  <p>Gesprochen wird mit apptor-tiny-tts-at, einem kleinen Sprachmodell von apptor mit 4,5 Millionen Parametern. Es kennt eine weibliche und eine männliche Stimme und einen Regler für den Akzent: von Hochdeutsch bis Österreichisch. Zahlen, Datumsangaben, Uhrzeiten und römische Ziffern werden ausgeschrieben, beim österreichischen Akzent mit den österreichischen Formen: aus „3.1.2025“ wird dann ein Datum im „Jänner“.</p>
+  <p>Im Browser läuft das Modell mit ONNX Runtime Web, auf der Grafikkarte, wenn es eine gibt, sonst auf dem Prozessor. Auf iPhone, iPad und Mac rechnet dieselbe Datei mit ONNX Runtime, ohne Netz.</p>
+
+  <h2 id="web">Auf einer Webseite</h2>
+  <p>Ein Modul und ein Element an der Stelle, wo der Knopf stehen soll. Das Attribut <code>selector</code> sagt, welcher Text gelesen wird.</p>
+  <pre>&lt;script type="module" src="/tts/tts-reader.js"&gt;&lt;/script&gt;
+&lt;tts-reader selector="article" exclude=".ad, figure"&gt;&lt;/tts-reader&gt;</pre>
+  <p>Wo kein Element eingefügt werden kann, etwa in einer Vorlage eines Redaktionssystems, reicht ein einziges Skript-Tag:</p>
+  <pre>&lt;script src="/tts/tts-reader-embed.js" data-selector="article" data-voice="male" defer&gt;&lt;/script&gt;</pre>
+  <p>Stimme, Tempo, Akzent, Sprachmelodie und Tonhöhe lassen sich einstellen. Wer liest, kann mit der Tabulatortaste von Absatz zu Absatz springen und mit einem Klick auf einen Absatz dort weiterlesen. Der gerade gelesene Satz wird markiert. Alle Attribute stehen in der Anleitung auf GitHub.</p>
+
+  <h2 id="erweiterung">Als Browser-Erweiterung</h2>
+  <p>Die Erweiterung bringt den Knopf auf jede Seite, auch auf solche, die selbst keinen haben. Die Stimme ist in der Erweiterung enthalten und wird nicht für jede Seite neu geladen. Sie wird für Chrome, Firefox und Safari aus denselben Dateien gebaut.</p>
+
+  <h3>WordPress</h3>
+  <p>Für WordPress gibt es ein eigenes Plugin, das die Stimme in die eigene Website legt und den Knopf über die Einstellungen einbindet.</p>
+
+  <h2 id="swift">Auf iPhone, iPad und Mac</h2>
+  <p>Das Swift-Paket ApptorTTS liest Texte ohne Netz vor, mit demselben Text-Vorverarbeiter wie im Browser. Für unsere Testsätze bekommt das Modell auf beiden Wegen dieselben Laute. Eine Demo-App für iOS und macOS liegt bei.</p>
+  <pre>import ApptorTTS
+
+let tts = try await ApptorTTS.load(resources: .bundled())
+let player = SpeechPlayer(tts: tts)
+player.play("Eine Melange und ein Topfenstrudel, bitte.")</pre>
+
+  <h2>Lizenzen</h2>
+  <table data-tts="off">
+    <tr><th>Teil</th><th>Lizenz</th></tr>
+    <tr><td>Dieser Code (Widget, Erweiterung, Swift-Paket)</td><td>Apache-2.0</td></tr>
+    <tr><td><a href="https://huggingface.co/apptor/apptor-tiny-tts-at">apptor-tiny-tts-at</a>: Sprachmodell, Laut-Modell, <code>apptor-tts.js</code></td><td>Apache-2.0</td></tr>
+    <tr><td>Vocos-Nachfilter von apptor</td><td>MIT</td></tr>
+    <tr><td><a href="https://onnxruntime.ai">ONNX Runtime</a></td><td>MIT</td></tr>
+  </table>
+  <p>Die Stimme ist synthetisch. Der Knopf sagt das auch: Während er liest, steht darunter „Synthetische Stimme“.</p>
+</article>
+</main>
+<footer data-tts="off">
+  <span>tts-reader · Apache-2.0 · Stimme: apptor-tiny-tts-at von apptor</span>
+</footer>
+</body>
+</html>

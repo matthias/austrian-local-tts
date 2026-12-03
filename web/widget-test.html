@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: &lt;tts-reader&gt;</title>
+<script type="module" src="tts-reader.js"></script>
+<style>
+  body { margin: 0; font: 18px/1.6 Georgia, serif; color: #222; background: #fafaf7; }
+  @media (prefers-color-scheme: dark) { body { color: #ddd; background: #161616; } a { color: #8ab4ff; } }
+  header, footer { font: 14px system-ui, sans-serif; padding: 12px 24px; border-bottom: 1px solid #8884; }
+  header nav a { margin-right: 16px; }
+  footer { border-top: 1px solid #8884; border-bottom: 0; margin-top: 48px; }
+  .wrap { display: flex; gap: 40px; max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  article { flex: 1; max-width: 680px; }
+  aside { width: 300px; flex: none; font: 14px/1.4 system-ui, -apple-system, sans-serif; padding-top: 72px;
+    display: flex; flex-direction: column; gap: 14px; --panel: #fff; --line: #0000001a; --muted: #777; --accent: #0a62c9; }
+  @media (prefers-color-scheme: dark) { aside { --panel: #1f1f21; --line: #ffffff1f; --muted: #999; --accent: #4ea1ff; } }
+  .meta { font: 14px system-ui, sans-serif; color: #888; }
+  .ad { font: 13px system-ui, sans-serif; color: #6e6e73; padding: 10px 12px; border: 1px dashed #c7c7cc; border-radius: 8px; }
+  #look .exclude { display: block; margin: 6px 0; }
+  #look .exclude input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 5px 8px; font: 12px ui-monospace, monospace;
+    border: 1px solid var(--line, #d2d2d7); border-radius: 6px; }
+  .hidden { display: none; }
+  .panel { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    box-shadow: 0 1px 3px #0000000d; }
+  .panel h3 { margin: 0 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+  aside button, aside select { font: inherit; font-size: 13px; color: inherit; padding: 5px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--panel); cursor: pointer; transition: background-color .15s, border-color .15s; }
+  aside button:hover, aside select:hover { border-color: var(--accent); }
+  aside :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  aside input[type=range] { accent-color: var(--accent); width: 100%; margin: 4px 0 0; }
+  #tune label { display: grid; grid-template-columns: 1fr auto; margin: 0 0 10px; }
+  #tune input { grid-column: 1 / -1; }
+  #tune output { font-variant-numeric: tabular-nums; color: var(--muted); }
+  #sys select, #sys button { max-width: 100%; margin: 6px 0 0; }
+  #sys small { display: block; color: var(--muted); }
+  #look fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+  #look fieldset:last-child { margin-bottom: 0; }
+  #look legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+  #look .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; cursor: pointer; }
+  .switch { appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 99px; background: #8886; position: relative;
+    cursor: pointer; transition: background-color .2s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px #0004; transition: transform .2s cubic-bezier(.3,.7,.4,1); }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(14px); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; font-size: 12px; }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; white-space: nowrap; padding: 3px 7px; border-radius: 99px; color: var(--muted); transition: background-color .15s, color .15s; }
+  .seg input:checked + span { background: var(--accent); color: #fff; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { border-radius: 99px; padding: 4px 10px; color: var(--muted); }
+  .tabs button[aria-selected=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .code { position: relative; }
+  .code pre { margin: 0; padding: 34px 12px 12px; background: #0d1117; color: #e6edf3; border-radius: 10px; overflow-x: auto;
+    font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .code .t { color: #7ee787; } .code .a { color: #79c0ff; } .code .v { color: #a5d6ff; } .code .p { color: #8b949e; }
+  .code .copy { position: absolute; top: 6px; right: 6px; padding: 3px 8px; font-size: 11px; background: #ffffff1a; color: #e6edf3;
+    border-color: #ffffff2a; opacity: .85; }
+  .code .copy:hover { opacity: 1; border-color: #ffffff66; }
+  .code .copy.done { background: #2ea04366; border-color: #2ea043; }
+  #load .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #load p { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  #load .bar { height: 6px; margin: 8px 0 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  #load .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  #code .hint { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+  .ad { color: var(--muted); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { aside * { transition: none !important; } }
+  @media (max-width: 900px) { .wrap { flex-direction: column; } aside { width: auto; padding-top: 0; } }
+  #rec{max-width:46rem;margin:2.5rem auto 3rem;padding:0 1.25rem;font-family:system-ui,sans-serif}
+  #rec h2{font-size:1.25rem}
+  #rec .hint{color:#666;font-size:.9rem}
+  #rec ol{padding-left:1.6rem}
+  #rec li{padding:.55rem 0;border-bottom:1px solid #e5e5e5}
+  #rec li.on{background:#fff2f2}
+  #rec .s{display:block;margin-bottom:.35rem}
+  #rec .b{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+  #rec button{font:inherit;font-size:.9rem;padding:.35rem .8rem;border-radius:99px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  #rec button.rec{border-color:#c8102e;color:#c8102e}
+  #rec li.on button.rec{background:#c8102e;color:#fff}
+  #rec .st{color:#666;font-size:.85rem}
+</style>
+</head>
+<body>
+<header>
+  <nav><a href="#">Startseite</a><a href="#">Wien</a><a href="#">Kultur</a><a href="#">Kontakt</a></nav>
+</header>
+<div class="wrap">
+  <article>
+    <h1>Die Wiener Kaffeehauskultur</h1>
+    <p class="meta">Von der Redaktion · 3. März 2024</p>
+    <tts-reader selector="article" exclude=".ad"></tts-reader>
+    <script>/* ?dict: with the Wiktionary and Leo dictionaries */
+      if (new URLSearchParams(location.search).has("dict")) document.querySelector("tts-reader").setAttribute("dictionary", "models/wiktionary-de.json models/leo-at.json");</script>
+    <p>Wer in Wien ein Kaffeehaus betritt, bestellt selten einfach nur einen Kaffee. Man wählt zwischen Melange,
+      Einspänner und kleinem Braunen, und der Ober bringt dazu ganz selbstverständlich ein Glas Wasser.<sup>1</sup>
+      Seit 2011 zählt die Wiener Kaffeehauskultur zum immateriellen Kulturerbe der UNESCO.</p>
+    <p>Das erste Kaffeehaus der Stadt soll 1685 eröffnet haben. Die Legende erzählt von Säcken voller Bohnen, die nach
+      der Belagerung von 1683 zurückblieben; belegt ist davon wenig. Sicher ist: Um 1900 trafen sich hier Schriftsteller,
+      Maler und Musiker, oft stundenlang bei einer einzigen Tasse.</p>
+    <p class="hidden">Dieser Absatz ist versteckt und wird nicht gelesen.</p>
+    <p class="ad">Anzeige · Dieser Kasten ist mit exclude=".ad" ausgeschlossen: er wird nicht gelesen, nicht markiert und nicht angeklickt.</p>
+    <h2>Was auf den Tisch kommt</h2>
+    <ul>
+      <li>eine Melange, also Espresso mit heißer Milch und Milchschaum,</li>
+      <li>ein Einspänner im Glas mit viel Schlagobers,</li>
+      <li>dazu ein Stück Sachertorte um 5,90 Euro.</li>
+    </ul>
+    <p>Zeitungen hängen an hölzernen Haltern, und niemand drängt zum Gehen. Genau das macht den Reiz aus: Das Kaffeehaus
+      ist ein öffentliches Wohnzimmer, in dem man allein sein darf, ohne einsam zu sein.</p>
+    <p>Nach einem Topfenstrudel geht es über die Mariahilferstraße zum Stephansdom. Die Kirchengasse ist wegen
+      Arbeiten an der Kanalisation gesperrt; die Straßenbahn hält am Stephansplatz.</p>
+    <p class="meta"><small>¹ Leitungswasser gibt es gratis dazu.</small></p>
+  </article>
+  <aside>
+    <form id="tune" class="panel">
+      <h3>Stimme</h3>
+      <label>Akzent <output></output><input type="range" name="accent" min="0" max="1" step="0.1"></label>
+      <label>Melodie <output></output><input type="range" name="melody" min="0.2" max="1.5" step="0.05"></label>
+      <label>Tonhöhe (Halbtöne) <output></output><input type="range" name="pitch" min="-6" max="6" step="0.5"></label>
+      <label>Tempo <output></output><input type="range" name="speed" min="0.7" max="1.6" step="0.1"></label>
+      <button type="reset">Standard der Stimme</button>
+    </form>
+    <script type="module">
+      // Sliders for the widget's accent, melody and pitch attributes and its speed; "Standard" removes the attributes again.
+      await customElements.whenDefined("tts-reader");
+      const reader = document.querySelector("tts-reader"), form = document.querySelector("#tune");
+      const show = () => { for (const i of form.querySelectorAll("input")) {
+        i.value = i.name === "speed" ? reader.speed : reader.tuning[i.name];
+        i.previousElementSibling.value = i.name === "accent" ? Math.round(i.value * 100) + " %"
+          : Number(i.value).toLocaleString("de", {minimumFractionDigits: 1}); } };
+      // an attribute only where the slider differs from the voice's default (so the embed code carries only those)
+      form.oninput = (e) => {
+        const {name, value} = e.target;
+        if (name === "speed") reader.setSpeed(+value);
+        else if (Number(value) === reader.tuningDefaults[name]) reader.removeAttribute(name);
+        else reader.setAttribute(name, String(Number(value)));
+        show(); document.dispatchEvent(new Event("tune-change"));
+      };
+      form.onreset = (e) => { e.preventDefault(); for (const n of ["accent", "melody", "pitch"]) reader.removeAttribute(n);
+        reader.setSpeed(1); show(); document.dispatchEvent(new Event("tune-change")); };
+      for (const type of ["click", "keyup"])   // voice or speed changed in the widget
+        reader.shadowRoot.addEventListener(type, () => setTimeout(() => { show(); document.dispatchEvent(new Event("tune-change")); }));
+      show();
+    </script>
+    <form id="look" class="panel">
+      <h3>Darstellung</h3>
+      <fieldset><legend>Knopf</legend>
+        <label class="row">Symbol <input type="checkbox" class="switch" name="icon" checked></label>
+        <label class="row">Beschriftung <input type="checkbox" class="switch" name="label" checked></label></fieldset>
+      <fieldset><legend>Bedienelemente</legend>
+        <div class="row">Stimme <span class="seg" role="radiogroup" aria-label="Stimme"><label><input type="radio" name="voice" value="always"><span>Immer</span></label><label><input type="radio" name="voice" value="active" checked><span>Bei Aktivität</span></label><label><input type="radio" name="voice" value="off"><span>Aus</span></label></span></div>
+        <div class="row">Tempo <span class="seg" role="radiogroup" aria-label="Tempo"><label><input type="radio" name="speed" value="always"><span>Immer</span></label><label><input type="radio" name="speed" value="active" checked><span>Bei Aktivität</span></label><label><input type="radio" name="speed" value="off"><span>Aus</span></label></span></div>
+        <div class="row">Einstellungen <span class="seg" role="radiogroup" aria-label="Einstellungen"><label><input type="radio" name="settings" value="always"><span>Immer</span></label><label><input type="radio" name="settings" value="active" checked><span>Bei Aktivität</span></label><label><input type="radio" name="settings" value="off"><span>Aus</span></label></span></div>
+        <div class="row">Hinweis- und Statuszeile <span class="seg" role="radiogroup" aria-label="Hinweis- und Statuszeile"><label><input type="radio" name="note" value="always" checked><span>Immer</span></label><label><input type="radio" name="note" value="active"><span>Bei Aktivität</span></label><label><input type="radio" name="note" value="off"><span>Aus</span></label></span></div></fieldset>
+      <fieldset><legend>Bedienung</legend>
+        <label class="row">Tab / Umschalt+Tab / Esc <input type="checkbox" class="switch" name="keys" checked></label>
+        <label class="row">Klick auf Absatz <input type="checkbox" class="switch" name="click" checked></label>
+        <label class="exclude">Ausschließen (CSS-Selektoren) <input name="exclude" value=".ad" spellcheck="false"
+          placeholder=".ad, figure, .share"></label></fieldset>
+    </form>
+    <section id="load" class="panel">
+      <h3>Laden</h3>
+      <div class="row">Vorab laden <span class="seg" role="radiogroup" aria-label="Vorab laden">
+        <label><input type="radio" name="preload" value="off" checked><span>Aus</span></label>
+        <label><input type="radio" name="preload" value="auto"><span>Auto</span></label>
+        <label><input type="radio" name="preload" value="always"><span>Immer</span></label></span></div>
+      <p class="why"></p>
+      <p class="state"></p>
+      <div class="bar"><span></span></div>
+      <div class="btns"><button type="button" class="now">Jetzt laden</button> <button type="button" class="clear">Cache leeren</button></div>
+    </section>
+    <script type="module">
+      // preload off / auto / always, what the connection check says and why, the Cache API state and its own bar
+      // (from the tts-progress event, as a host page would do it).
+      import { preloadDecision, clearCache } from "./tts-reader.js";
+      await customElements.whenDefined("tts-reader");
+      const reader = document.querySelector("tts-reader"), box = document.querySelector("#load");
+      const mb = (b) => (b / 1e6).toLocaleString("de", {maximumFractionDigits: 1});
+      const why = () => {
+        const c = navigator.connection, d = preloadDecision("auto");
+        box.querySelector(".why").textContent = `Auto würde ${d.preload ? "laden" : "nicht laden"}: ${d.reason}.` +
+          (c ? "" : " (Keine Network Information API in diesem Browser.)");
+      };
+      const state = async () => {
+        const c = await reader.checkCache();
+        box.querySelector(".state").textContent = `Im Cache: ${mb(c.bytes)} von ${mb(c.total)} MB (${{none: "nichts", partial: "teilweise", all: "alles"}[c.state]})`;
+        box.querySelector(".bar span").style.width = (c.total ? 100 * c.bytes / c.total : 0) + "%";
+      };
+      box.onchange = (e) => { if (e.target.name === "preload") e.target.value === "off" ? reader.removeAttribute("preload") : reader.setAttribute("preload", e.target.value); };
+      box.querySelector(".now").onclick = () => reader.preload().then(state, (e) => { box.querySelector(".state").textContent = "Fehler: " + e.message; });
+      box.querySelector(".clear").onclick = async () => { await clearCache(); state(); };
+      reader.addEventListener("tts-progress", (e) => {
+        const {loaded, total, done} = e.detail;
+        box.querySelector(".state").textContent = `${done ? "Im Cache" : "Lädt"}: ${mb(loaded)} von ${mb(total)} MB`;
+        box.querySelector(".bar span").style.width = (total ? 100 * loaded / total : 0) + "%";
+      });
+      reader.addEventListener("tts-preload", (e) => { box.querySelector(".why").textContent = `Vorab laden: ${e.detail.preload ? "ja" : "nein"}, ${e.detail.reason}.`; });
+      navigator.connection?.addEventListener("change", why);
+      why(); state();
+    </script>
+    <section id="code" class="panel">
+      <h3>Einbetten</h3>
+      <div class="tabs" role="tablist" aria-label="Art der Einbettung">
+        <button type="button" role="tab" aria-selected="true" data-kind="element">Element</button>
+        <button type="button" role="tab" aria-selected="false" data-kind="embed">Ein Script-Tag</button>
+      </div>
+      <div class="code"><pre><code></code></pre><button type="button" class="copy">Kopieren</button></div>
+      <small class="hint"></small>
+    </section>
+    <script type="module">
+      // The look and behaviour attributes, and the code to embed the widget as it is set up here (highlighted, copyable).
+      await customElements.whenDefined("tts-reader");
+      const reader = document.querySelector("tts-reader"), form = document.querySelector("#look");
+      const CONTROLS = ["voice", "speed", "settings"];
+      form.exclude.oninput = () => {
+        const v = form.exclude.value.trim();
+        v ? reader.setAttribute("exclude", v) : reader.removeAttribute("exclude");
+      };
+      form.onchange = () => {
+        for (const n of ["icon", "label", "keys", "click"])
+          form[n].checked ? reader.removeAttribute(n) : reader.setAttribute(n, "off");
+        form.note.value === "always" ? reader.removeAttribute("note") : reader.setAttribute("note", form.note.value);
+        const pick = (v) => CONTROLS.filter((n) => form[n].value === v);
+        const always = pick("always"), active = pick("active"), rest = CONTROLS.filter((n) => !always.includes(n));
+        always.length ? reader.setAttribute("controls", always.join(" ")) : reader.removeAttribute("controls");
+        active.join() === rest.join() ? reader.removeAttribute("active-controls") : reader.setAttribute("active-controls", active.join(" "));
+      };
+
+      const box = document.querySelector("#code"), code = box.querySelector("code"), copy = box.querySelector(".copy");
+      const HINT = {element: "Ein Modul und das Element dort, wo der Knopf stehen soll. web/ mit models/ und vendor/ liegt unter /tts/.",
+        embed: "Ein klassisches Script, z. B. im Kopf der Seite: es setzt den Knopf vor das erste Element, das data-selector trifft."};
+      const FIRST = "voice und speed gelten nur beim ersten Besuch: danach zählt, was der Besucher selbst gewählt hat (gespeichert im Browser).";
+      let kind = "element", plain = "";
+      const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      // one tag, plain and highlighted; attributes on their own lines once there are more than two
+      function tag(name, attrs, close, selfText = "") {
+        const many = attrs.length > 2, sep = many ? "\n  " : " ";
+        const p = (t) => `<span class="p">${esc(t)}</span>`;
+        let text = "<" + name, html = p("<") + `<span class="t">${name}</span>`;
+        for (const [k, v] of attrs) {
+          text += sep + (v === null ? k : `${k}="${v}"`);
+          html += (many ? "\n  " : " ") + `<span class="a">${esc(k)}</span>` + (v === null ? "" : p("=") + `<span class="v">"${esc(v)}"</span>`);
+        }
+        text += ">" + (close ? `</${name}>` : "");
+        html += p(">") + (close ? p("</") + `<span class="t">${name}</span>` + p(">") : "");
+        return [text, html];
+      }
+      // the attributes as set here, plus voice and speed where they differ from the defaults (male, 1.0)
+      function update() {
+        const attrs = [...reader.attributes].map((a) => [a.name, a.value]).filter(([k]) => k !== "voice" && k !== "speed");
+        if (reader.voice === 0) attrs.push(["voice", "female"]);
+        if (reader.speed !== 1) attrs.push(["speed", String(reader.speed)]);
+        const parts = kind === "element"
+          ? [tag("script", [["type", "module"], ["src", "/tts/tts-reader.js"]], true), tag("tts-reader", attrs, true)]
+          : [tag("script", [["src", "/tts/tts-reader-embed.js"], ...attrs.map(([k, v]) => ["data-" + k, v]), ["defer", null]], true)];
+        plain = parts.map((x) => x[0]).join("\n");
+        code.innerHTML = parts.map((x) => x[1]).join("\n");
+        box.querySelector(".hint").textContent = HINT[kind] + (reader.voice === 0 || reader.speed !== 1 ? " " + FIRST : "");
+      }
+      for (const b of box.querySelectorAll("[role=tab]")) b.onclick = () => {
+        kind = b.dataset.kind;
+        for (const x of box.querySelectorAll("[role=tab]")) x.setAttribute("aria-selected", String(x === b));
+        update();
+      };
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(plain); }
+        catch { getSelection().selectAllChildren(code); document.execCommand("copy"); }
+        copy.textContent = "Kopiert ✓"; copy.classList.add("done");
+        clearTimeout(copy.timer); copy.timer = setTimeout(() => { copy.textContent = "Kopieren"; copy.classList.remove("done"); }, 1600);
+      };
+      new MutationObserver(update).observe(reader, {attributes: true});
+      document.addEventListener("tune-change", update);
+      update();
+    </script>
+    <div id="sys" class="panel">
+      <h3>Zum Vergleich: Stimmen dieses Browsers</h3>
+      <small class="count"></small>
+      <select aria-label="Browser-Stimme"></select>
+      <button type="button">▶ Absatz mit Browser-Stimme</button>
+      <small class="note"></small>
+    </div>
+    <script type="module">
+      // The browser's own voices (Web Speech API), to compare with the widget: how many there are, which are German or
+      // Austrian, and which need the network ("online": the text is sent to the browser maker's server).
+      const box = document.querySelector("#sys"), select = box.querySelector("select"), button = box.querySelector("button");
+      const text = () => document.querySelector("article p:not(.meta)").textContent.replace(/\s+/g, " ").replace(/\.1 /, ". ").trim();
+      function list() {
+        const all = speechSynthesis.getVoices(), de = all.filter((v) => /^de\b/i.test(v.lang)), at = de.filter((v) => /AT/i.test(v.lang));
+        box.querySelector(".count").textContent = all.length
+          ? `${all.length} Stimmen, davon ${de.length} deutsch (${at.length} österreichisch), ${all.filter((v) => !v.localService).length} online`
+          : "Dieser Browser meldet keine Stimmen.";
+        select.innerHTML = (de.length ? de : all).map((v) => `<option value="${v.voiceURI}">${v.name} · ${v.lang} · ${v.localService ? "lokal" : "online"}</option>`).join("");
+        const first = at[0] ?? de[0]; if (first) select.value = first.voiceURI;
+        button.disabled = !all.length;
+      }
+      if ("speechSynthesis" in window) { list(); speechSynthesis.addEventListener("voiceschanged", list); }
+      else { box.querySelector(".count").textContent = "Dieser Browser hat keine Sprachausgabe (Web Speech API)."; button.disabled = true; }
+      button.onclick = () => {
+        if (speechSynthesis.speaking) { speechSynthesis.cancel(); button.textContent = "▶ Absatz mit Browser-Stimme"; return; }
+        document.querySelector("tts-reader").stop?.();
+        const voice = speechSynthesis.getVoices().find((v) => v.voiceURI === select.value), u = new SpeechSynthesisUtterance(text());
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "de-AT";
+        u.onend = u.onerror = () => { button.textContent = "▶ Absatz mit Browser-Stimme"; };
+        box.querySelector(".note").textContent = voice && !voice.localService ? "Online-Stimme: der Text geht an den Server des Browser-Herstellers." : "";
+        button.textContent = "■ Stopp"; speechSynthesis.speak(u);
+      };
+    </script>
+    <p class="ad">Anzeige: Diese Seitenleiste wird nicht vorgelesen.</p>
+  </aside>
+</div>
+<footer>Impressum · Datenschutz</footer>
+</body>
+</html>

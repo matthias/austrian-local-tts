@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+web/models/
+web/vendor/
+_site/
+swift/.build/
+swift/.swiftpm/
+swift/Vendor/onnxruntime.xcframework/
+swift/Demo/Voice/
+xcuserdata/
+DerivedData/
+__pycache__/
+swift/Demo/build/

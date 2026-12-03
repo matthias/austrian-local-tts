@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: tts-reader-embed.js</title>
+<!-- The one-tag embed: no module, no element in the page's own markup. -->
+<script src="tts-reader-embed.js" data-selector="main" data-voice="male" defer></script>
+<style>
+  body { max-width: 640px; margin: 40px auto; padding: 0 20px; font: 17px/1.6 system-ui, sans-serif; }
+  tts-reader { margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<p><a href="widget-test.html">Zur Testseite mit dem Element</a> · Diese Zeile steht außerhalb von main und wird nicht gelesen.</p>
+<main>
+  <h1>Der Wienerwald</h1>
+  <p>Der Wienerwald ist ein bewaldetes Mittelgebirge im Westen von Wien. Er reicht bis an den Stadtrand, und viele
+    Wiener erreichen ihn mit der Straßenbahn.</p>
+  <p>Seit 2005 ist das Gebiet ein <a href="https://de.wikipedia.org/wiki/Biosphärenpark_Wienerwald">Biosphärenpark</a>.
+    Auf rund tausend Quadratkilometern gibt es Buchenwälder, Wiesen und Weingärten.</p>
+  <h2>Ausflüge</h2>
+  <p>Beliebt sind der Kahlenberg und der Leopoldsberg mit Blick über die Donau. Danach geht es zum Heurigen, wo der
+    junge Wein ausgeschenkt wird.</p>
+  <p><label>Ein Formularfeld zum Testen: <input placeholder="Tab bleibt hier normal"></label></p>
+</main>
+</body>
+</html>

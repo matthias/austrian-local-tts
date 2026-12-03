@@ -1,0 +1,12 @@
+tts-reader
+Copyright 2026 Matthias Platzer
+
+This repository's code is licensed under the Apache License 2.0 (LICENSE).
+
+It runs, but does not contain, these third-party files (downloaded by web/build.sh and swift/scripts/):
+- apptor-tiny-tts-at v0.2 by apptor (https://huggingface.co/apptor/apptor-tiny-tts-at): speech model,
+  letters-to-phonemes model, front-end tables and apptor-tts.js under Apache-2.0; its Vocos post-filter under MIT
+  (fine-tuned from charactr/vocos-mel-24khz).
+- ONNX Runtime and ONNX Runtime Web (https://onnxruntime.ai), MIT.
+Optional pronunciation dictionaries built by scripts/: German Wiktionary (CC BY-SA 4.0) and Leo from SALB
+(https://github.com/m-toman/SALB, BSD-style licence).
