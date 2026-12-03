@@ -45,7 +45,7 @@ import ApptorTTS
 
 let tts = try await ApptorTTS.load(resources: .bundled())
 let player = SpeechPlayer(tts: tts)
-player.play("Eine Melange und ein Topfenstrudel, bitte.")
+player.play("Eine Melange und einen Topfenstrudel, bitte.")
 ```
 
 ## Shared behaviour
