@@ -13,6 +13,10 @@ import { CACHE, ORT_WASM } from "./tts-cache.js";
 let BASE = new URL("./", import.meta.url);   // where models/ and vendor/ are; load({base}) can move it
 let ort, info, apptor;
 const cancelled = new Set();
+// On WASM, ONNX Runtime computes on this thread: while a sentence is being made, no message is read, and a cancel
+// for it, or for a request queued behind it, arrives only when the queue is done. A macrotask turn lets them in;
+// it is taken before each request and before each model run.
+const messages = () => new Promise((r) => setTimeout(r, 0));
 const status = (text, progress, received, total) => postMessage({type: "status", text, progress, received, total});
 
 // A network error ("Failed to fetch") is tried once more after half a second: seen right after a page reload.
@@ -101,7 +105,7 @@ async function speak({id, text, voice = 0, speed = 1, accent = 1, melody = 1, pi
   const t0 = performance.now();
   const totals = {pieces: 0, seconds: 0, phonemizeMs: 0, modelMs: 0, vocosMs: 0, firstChunkMs: null};
   let index = 0;
-  await apptor.speak(text, {voice, speed, accent, melody, pitch, vocos: useVocos, cancelled: () => cancelled.has(id),
+  await apptor.speak(text, {voice, speed, accent, melody, pitch, vocos: useVocos, cancelled: async () => { await messages(); return cancelled.has(id); },
     onPiece: (audio, piece, s, gap) => {
       const stats = {...s, seconds: audio.length / apptor.sampleRate, sinceStartMs: performance.now() - t0};
       totals.pieces++; totals.seconds += stats.seconds; totals.phonemizeMs += s.phonemizeMs; totals.modelMs += s.modelMs;
@@ -121,7 +125,7 @@ onmessage = ({data}) => {
   queue = queue.then(async () => {
     try {
       if (data.type === "load") postMessage({type: "ready", info: await load(data)});
-      else if (data.type === "speak") { if (cancelled.has(data.id)) { cancelled.delete(data.id); postMessage({type: "done", id: data.id, stats: null}); } else await speak(data); }
+      else if (data.type === "speak") { await messages(); if (cancelled.has(data.id)) { cancelled.delete(data.id); postMessage({type: "done", id: data.id, stats: null}); } else await speak(data); }
       else if (data.type === "phonemize") {
         const out = [];
         for (const text of data.texts) out.push(await apptor.ids(text, data.accent ?? 1));

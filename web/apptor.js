@@ -140,7 +140,8 @@ class ApptorModel {
   /** Phoneme ids as the model reads them (bench.html). */
   async ids(text, accent) { return (await this.voice.parts(this.dates(text, accent >= 0.5), accent >= 0.5)).flatMap((p) => p.ids); }
 
-  /** Voice.speak, one sentence at a time: onPiece(audio, text, stats, gap) for every piece. */
+  /** Voice.speak, one sentence at a time: onPiece(audio, text, stats, gap) for every piece. cancelled() may return a
+   *  promise (the worker's lets queued messages in first); it is asked before every piece and before Vocos. */
   async speak(text, {voice = 0, accent = 1, melody = 1, pitch = 0, speed = 1, vocos = true, cancelled = () => false, onPiece}) {
     const T = this.ort.Tensor, f = (v) => new T("float32", Float32Array.of(v), [1]);
     const austrian = accent >= 0.5;
@@ -148,12 +149,12 @@ class ApptorModel {
     const sentences = this.dates(text.trim(), austrian).split(/(?<=[.!?…])(?<!(?<![\d.])\d{1,2}\.(?=\s+\p{Ll}))\s+/u).filter(Boolean);
     let index = 0;
     for (const [s, sentence] of sentences.entries()) {
-      if (cancelled()) return;
+      if (await cancelled()) return;
       const tp = performance.now();
       const parts = await this.voice.parts(sentence, austrian, s === 0);   // quickStart: a long first sentence at its commas
       const phonemizeMs = (performance.now() - tp) / Math.max(parts.length, 1);
       for (const p of parts) {
-        if (cancelled()) return;
+        if (await cancelled()) return;
         const n = p.ids.length, t1 = performance.now();
         const feeds = {
           tokens: new T("int64", BigInt64Array.from(p.ids.map(BigInt)), [1, n]),
@@ -164,6 +165,7 @@ class ApptorModel {
         if (this.meta.inputs.includes("accent")) feeds.accent = f(accent);
         let audio = (await this.voice.tts.run(feeds)).audio.data;
         const t2 = performance.now();
+        if (await cancelled()) return;
         if (vocos && this.voice.vocos) {
           const k = this.voice.kernels, copy = (t) => new T("float32", t.data.slice(), t.dims);
           const out = (await this.voice.vocos.run({audio: new T("float32", audio.slice(), [1, audio.length]),
