@@ -195,21 +195,38 @@ export function abbreviations(g2p, {_letters = "", _words = ""}, known, listed) 
 // Numbers as they are said, before apptor's front end sees them (it reads 7.500 as "sieben.fünfhundert", 6:5 as a time,
 // 1960er as "tausendneunhundertsechziger" and Ö1 as one word "Öeins"):
 //   7.500, 350.000, 7 500 (no-break or thin space)  -> 7500
+//   30 000, 7 500 (a plain space)                    -> 30000, 7500; not after a label (Tabelle 3 100, Seite 12 345),
+//                                                       in a list (2, 3 100) or from a 0 (01 234 567);
+//                                                       1 234,5 as 1.234,5
 //   1.234,5                                          -> tausendzweihundertvierunddreißig Komma fünf
 //   12.26 Uhr                                        -> 12:26 Uhr (zwölf Uhr sechsundzwanzig)
 //   6:5, 2:1-Sieg, 1-0-Auswärtssieg, das 1-2 war     -> 6 zu 5 (a result; a time always has two digits after the colon)
 //   2027-2028                                        -> 2027 bis 2028
+//   2027/2028, 2027/28                               -> 2027 28 (the second year's last two digits, as said for a
+//                                                       school year or a season); 2027/2030 -> 2027 bis 2030
+//   3D, 4K, 5G-Netz                                  -> 3 D, 4 K, 5 G-Netz (the number, then the letter)
 //   1960er, 1990ern                                  -> neunzehnhundertsechziger, neunzehnhundertneunzigern
 //   Ö1, CO2, A1                                      -> Ö 1, CO 2 (the letters, then the number; in spokenDates
 //                                                       after the ordinals, so "mit Ö1. Danach" stays a number)
 const RESULT = /^-\p{L}*(?:sieg|niederlage|erfolg|remis|unentschieden|pleite|triumph|endstand|halbzeitstand|pausenstand|zwischenstand|führung)/iu;
 export function spokenNumbers(text, cardinal) {
   text = text.replace(/(?<![\d.,])\d{1,3}(?:[.\u00A0\u202F\u2009]\d{3})+(?!\d|\.\d)/g, (n) => n.replace(/\D/g, ""));
+  text = text.replace(/(?<![\d.,])(?<!\d[.,;]?\s)[1-9]\d{0,2}(?: \d{3})+(?!\d|\.\d)/gu, (n, at, whole) => {
+    const word = whole.slice(0, at).match(/(\p{L}+)\.?\s+$/u)?.[1] ?? "";
+    return NUMBERED.test(word) || LETTERED.test(word) ? n : n.replaceAll(" ", "");
+  });
   // 1100 to 1999 with decimals: apptor would read the whole number as a year (1234,5 -> zwölfhundertvierunddreißig)
   text = text.replace(/(?<![\d.,])(1[1-9]\d\d),(\d+)(?![\d,]|\s?(?:€|Euro(?!\p{L})))/gu, (_, a, b) =>
     `${cardinal(+a)} Komma ${[...b].map((d) => cardinal(+d)).join(" ")}`);
   text = text.replace(/(?<![\d.,])([01]?\d|2[0-4])\.([0-5]\d)(?=\s?Uhr(?!\p{L}))/gu, "$1:$2");
   text = text.replace(/(?<![\d.,:\p{L}-])(1[5-9]\d\d|20\d\d)[-–](1[5-9]\d\d|20\d\d)(?![\d\p{L}])/gu, "$1 bis $2");
+  text = text.replace(/(?<![\d.,:/\p{L}-])(1[5-9]\d\d|20\d\d)\/(\d\d|1[5-9]\d\d|20\d\d)(?![\d/\p{L}]|[.,]\d)/gu, (all, a, b) => {
+    let to = b.length === 2 ? Math.floor(+a / 100) * 100 + +b : +b;
+    if (to <= +a && b.length === 2) to += 100;
+    if (to <= +a) return all;
+    return to === +a + 1 && Math.floor(to / 100) === Math.floor(+a / 100) ? `${a} ${to % 100}` : `${a} bis ${to}`;
+  });
+  text = text.replace(/(?<![\p{L}\d.,])(\d{1,2})(\p{Lu})(?![\p{L}\d])/gu, "$1 $2");
   text = text.replace(/(?<![\d.,:\p{L}-])(\d{1,2})([:-])(\d{1,2})(?![\d:])/gu, (all, a, sep, b, at, whole) => {
     const after = whole.slice(at + all.length);
     const result = RESULT.test(after) || (sep === ":" && b.length === 1) ||

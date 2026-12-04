@@ -121,14 +121,20 @@ func spokenAmounts(_ text: String) -> String {
     }
 }
 
-/// web/apptor.js spokenNumbers: 7.500 -> 7500; 1.234,5 -> tausendzweihundertvierunddreißig Komma fünf; 12.26 Uhr ->
-/// 12:26 Uhr; 6:5, 2:1-Sieg, 1-0-Auswärtssieg, das 1-2 war -> 6 zu 5; 2027-2028 -> 2027 bis 2028; 1960er ->
-/// neunzehnhundertsechziger. (Ö1 -> Ö 1 is the last step of spokenDates.)
+/// web/apptor.js spokenNumbers: 7.500 -> 7500; 30 000 (a plain space; not after a label such as Tabelle, in a list or
+/// from a 0) -> 30000; 1.234,5 -> tausendzweihundertvierunddreißig Komma fünf; 12.26 Uhr -> 12:26 Uhr; 6:5, 2:1-Sieg,
+/// 1-0-Auswärtssieg, das 1-2 war -> 6 zu 5; 2027-2028 -> 2027 bis 2028; 2027/28 -> 2027 28, 2027/2030 -> 2027 bis 2030;
+/// 3D -> 3 D; 1960er -> neunzehnhundertsechziger. (Ö1 -> Ö 1 is the last step of spokenDates.)
 private let RESULT = "^-\\p{L}*(?:sieg|niederlage|erfolg|remis|unentschieden|pleite|triumph|endstand|halbzeitstand|pausenstand|zwischenstand|führung)"
 func spokenNumbers(_ text: String) -> String {
     var text = text.jsReplace("(?<![0-9.,])[0-9]{1,3}(?:[.\\u00A0\\u202F\\u2009][0-9]{3})+(?![0-9]|\\.[0-9])") { g in
         g[0]!.jsReplace("[^0-9]", template: "")
     }
+    let t0 = text
+    text = t0.jsReplace("(?<![0-9.,])(?<![0-9][.,;]?\(S))[1-9][0-9]{0,2}(?: [0-9]{3})+(?![0-9]|\\.[0-9])", at: { g, at in
+        let word = t0.jsPrefix(at).jsFirst("(\\p{L}+)\\.?\(S)+\\z", group: 1) ?? ""
+        return word.jsTest(NUMBERED) || word.jsTest(LETTERED) ? g[0]! : g[0]!.jsReplaceAll(" ", "")
+    })
     // 1100 to 1999 with decimals: apptor would read the whole number as a year (1234,5 -> zwölfhundertvierunddreißig)
     text = text.jsReplace("(?<![0-9.,])(1[1-9][0-9][0-9]),([0-9]+)(?![0-9,]|\(S)?(?:€|Euro(?!\\p{L})))") { g in
         "\(cardinal(g[1]!)) Komma \(g[2]!.map { cardinal(String($0)) }.joined(separator: " "))"
@@ -136,6 +142,14 @@ func spokenNumbers(_ text: String) -> String {
     text = text.jsReplace("(?<![0-9.,])([01]?[0-9]|2[0-4])\\.([0-5][0-9])(?=\(S)?Uhr(?!\\p{L}))", template: "$1:$2")
     text = text.jsReplace("(?<![0-9.,:\\p{L}\\-])(1[5-9][0-9][0-9]|20[0-9][0-9])[-–](1[5-9][0-9][0-9]|20[0-9][0-9])(?![0-9\\p{L}])",
                           template: "$1 bis $2")
+    text = text.jsReplace("(?<![0-9.,:/\\p{L}\\-])(1[5-9][0-9][0-9]|20[0-9][0-9])/([0-9][0-9]|1[5-9][0-9][0-9]|20[0-9][0-9])(?![0-9/\\p{L}]|[.,][0-9])") { g in
+        let a = Int(g[1]!)!, b = g[2]!
+        var to = b.count == 2 ? a / 100 * 100 + Int(b)! : Int(b)!
+        if to <= a && b.count == 2 { to += 100 }
+        if to <= a { return g[0]! }
+        return to == a + 1 && to / 100 == a / 100 ? "\(g[1]!) \(to % 100)" : "\(g[1]!) bis \(to)"
+    }
+    text = text.jsReplace("(?<![\\p{L}0-9.,])([0-9]{1,2})(\\p{Lu})(?![\\p{L}0-9])", template: "$1 $2")
     let t1 = text
     text = t1.jsReplace("(?<![0-9.,:\\p{L}\\-])([0-9]{1,2})([\\-:])([0-9]{1,2})(?![0-9:])", at: { g, at in
         let all = g[0]!, a = g[1]!, sep = g[2]!, b = g[3]!
