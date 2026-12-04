@@ -136,14 +136,14 @@ cd swift && swift test
 
 8 tests, all pass on macOS.
 
-- `testSameAsWebVersion`: 60 texts (the article from `web/widget-test.html`; numbers, dates, times, money,
+- `testSameAsWebVersion`: 66 texts (the article from `web/widget-test.html`; numbers, dates, times, money,
   abbreviations, a formula; Kaffeehauskultur, Topfenstrudel, Mariahilferstraße, Stephansdom, Kirchengasse,
   Kanalisation; Melange, Legende, Musiker, Milchschaum; more compounds; a long sentence; the date, ordinal and Roman
-  numeral examples), each in 4 settings (dictionaries on/off × accent 1.3/0). The sentence split, the text after
+  numeral examples; Ö1 news: thousands, times, results, initialisms), each in 4 settings (dictionaries on/off × accent 1.3/0). The sentence split, the text after
   `spokenDates`, the pieces, every symbol and every stress mark have to be the same as the web version's.
   `Tests/Reference/make-reference.mjs` makes `reference.json` by running `web/apptor.js` (`loadApptor`, its
   `spokenDates`) and apptor-tts.js in Node with onnxruntime-web (WASM), so the letters-to-phonemes model runs in both:
-  404 pieces, 0 differences. Rerun it after a change to the web front end:
+  516 pieces, 0 differences. Rerun it after a change to the web front end:
   `node swift/Tests/Reference/make-reference.mjs > swift/Tests/ApptorTTSTests/Resources/reference.json`.
   Two lines it cannot import (tts-reader.js `speakable`, ApptorModel.speak's sentence split) are copied into the
   script, which stops if the web files no longer contain them word for word.

@@ -50,11 +50,33 @@ final class G2P {
 
     var splitsCompounds: Bool { known != nil && known!.count > 0 }
 
-    // the merged maps of loadApptor: exceptions = {...apptor, ...plain, ...lexicon}, then the English fallback by
-    // w.toLowerCase(); austrian = {...at, ...apptor, ...lexicon}
+    // the merged maps of loadApptor: exceptions = {...apptor, ...plain, ...lexicon}, then an initialism letter by letter
+    // (spelled), then the English fallback by w.toLowerCase(); austrian = {...at, ...apptor, ...lexicon}. The front of a
+    // hyphenated compound ("ORF-" of ORF-Anfrage) is looked up without its hyphen.
     func exception(_ w: String) -> String? {
+        let bare = w.jsLength > 1 && w.hasSuffix("-") ? String(w.dropLast()) : w
+        return merged(w) ?? (bare != w ? merged(bare) : nil) ?? G2P.spelled(bare) ?? nonEmptyValue(english?.phones(bare.lowercased()))
+    }
+
+    private func merged(_ w: String) -> String? {
         nonEmptyValue(lexicon[w]) ?? plain.lazy.compactMap { $0.lookup(w) }.first ?? nonEmptyValue(apptorExceptions[w])
-            ?? nonEmptyValue(english?.phones(w.lowercased()))
+    }
+
+    /// web/apptor.js spelled: an initialism (up to 5 capitals, or 2 to 5 and s) letter by letter with the Austrian letter
+    /// names, the last letter stressed: ORF -> oː ɛ ɾ ɛˈ f. Not a Roman numeral (Rocky IV).
+    private static let LETTERS: [Character: String] = ["A": "ɑː", "B": "b eː", "C": "ts eː", "D": "d eː", "E": "eː",
+        "F": "ɛ f", "G": "ɡ eː", "H": "h ɑː", "I": "iː", "J": "j eː", "K": "k ɑː", "L": "ɛ l", "M": "ɛ m", "N": "ɛ n",
+        "O": "oː", "P": "p eː", "Q": "k uː", "R": "ɛ ɾ", "S": "ɛ s", "T": "t eː", "U": "uː", "V": "f aʊ", "W": "v eː",
+        "X": "ɪ k s", "Y": "y p s i l ɔ n", "Z": "ts ɛ t", "Ä": "ɛː", "Ö": "øː", "Ü": "yː"]
+    private static let CONSONANTS: Set<String> = ["b", "d", "f", "ɡ", "h", "j", "k", "l", "m", "n", "p", "s", "t", "ts", "v", "ɾ"]
+    static func spelled(_ w: String) -> String? {
+        guard let m = w.jsMatches("^(?:(\\p{Lu}{2,5})s|(\\p{Lu}{1,5}))\\z").first else { return nil }
+        let caps = Array(m[1] ?? m[2]!)
+        guard caps.allSatisfy({ LETTERS[$0] != nil }), !w.jsTest("^(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3})\\z") else { return nil }
+        var last = LETTERS[caps.last!]!.split(separator: " ").map(String.init)
+        if let v = last.firstIndex(where: { !CONSONANTS.contains($0) }) { last[v] += "ˈ" }
+        return (caps.dropLast().map { LETTERS[$0]! } + [last.joined(separator: " ")] + (m[1] != nil ? ["s"] : []))
+            .joined(separator: " ")
     }
 
     func austrianEntry(_ w: String) -> String? {

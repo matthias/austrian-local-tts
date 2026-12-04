@@ -121,8 +121,38 @@ func spokenAmounts(_ text: String) -> String {
     }
 }
 
+/// web/apptor.js spokenNumbers: 7.500 -> 7500; 1.234,5 -> tausendzweihundertvierunddreißig Komma fünf; 12.26 Uhr ->
+/// 12:26 Uhr; 6:5, 2:1-Sieg, 1-0-Auswärtssieg, das 1-2 war -> 6 zu 5; 2027-2028 -> 2027 bis 2028; 1960er ->
+/// neunzehnhundertsechziger. (Ö1 -> Ö 1 is the last step of spokenDates.)
+private let RESULT = "^-\\p{L}*(?:sieg|niederlage|erfolg|remis|unentschieden|pleite|triumph|endstand|halbzeitstand|pausenstand|zwischenstand|führung)"
+func spokenNumbers(_ text: String) -> String {
+    var text = text.jsReplace("(?<![0-9.,])[0-9]{1,3}(?:[.\\u00A0\\u202F\\u2009][0-9]{3})+(?![0-9]|\\.[0-9])") { g in
+        g[0]!.jsReplace("[^0-9]", template: "")
+    }
+    // 1100 to 1999 with decimals: apptor would read the whole number as a year (1234,5 -> zwölfhundertvierunddreißig)
+    text = text.jsReplace("(?<![0-9.,])(1[1-9][0-9][0-9]),([0-9]+)(?![0-9,]|\(S)?(?:€|Euro(?!\\p{L})))") { g in
+        "\(cardinal(g[1]!)) Komma \(g[2]!.map { cardinal(String($0)) }.joined(separator: " "))"
+    }
+    text = text.jsReplace("(?<![0-9.,])([01]?[0-9]|2[0-4])\\.([0-5][0-9])(?=\(S)?Uhr(?!\\p{L}))", template: "$1:$2")
+    text = text.jsReplace("(?<![0-9.,:\\p{L}\\-])(1[5-9][0-9][0-9]|20[0-9][0-9])[-–](1[5-9][0-9][0-9]|20[0-9][0-9])(?![0-9\\p{L}])",
+                          template: "$1 bis $2")
+    let t1 = text
+    text = t1.jsReplace("(?<![0-9.,:\\p{L}\\-])([0-9]{1,2})([\\-:])([0-9]{1,2})(?![0-9:])", at: { g, at in
+        let all = g[0]!, a = g[1]!, sep = g[2]!, b = g[3]!
+        let after = (t1 as NSString).substring(from: at + (all as NSString).length)
+        let result = after.jsTest(RESULT, .caseInsensitive) || (sep == ":" && b.count == 1)
+            || (sep == "-" && t1.jsPrefix(at).jsTest("(?:^|[\(S)(])(?:das|ein|zum|beim|dem|einem)\(S)+\\z", .caseInsensitive)
+                && !after.jsTest("^-|^\(S)+\\p{Lu}"))
+        return result ? "\(a) zu \(b)" : all
+    })
+    return text.jsReplace("(?<![0-9.,])(1[1-9])([0-9])0(er|ern|ers)(?!\\p{L})") { g in
+        let d = Int(g[2]!)!
+        return "\(cardinal(g[1]!))hundert\(d > 0 ? cardinal(d * 10) : "")\(g[3]!)"
+    }
+}
+
 func spokenDates(_ text: String, austrian: Bool) -> String {
-    var text = spokenAmounts(text)
+    var text = spokenNumbers(spokenAmounts(text))
     func year(_ y: String) -> String {
         let n = Int(y)!
         return n >= 2010 && n <= 2099 ? "zwanzig \(cardinal(n % 100))" : y
@@ -143,10 +173,11 @@ func spokenDates(_ text: String, austrian: Bool) -> String {
     })
     // a year on its own: not a quantity ("2024 Euro", "2024 Besucher", "rund 2024")
     let t2 = spokenOrdinals(spokenRomans(text))
-    return t2.jsReplace("(?<![0-9.,\\p{L}\\-])(20[1-9][0-9])(?![0-9]|[.,][0-9]|\(S)*[€%$]|\(S)+\\p{Lu})", at: { g, at in
+    text = t2.jsReplace("(?<![0-9.,\\p{L}\\-])(20[1-9][0-9])(?![0-9]|[.,][0-9]|\(S)*[€%$]|\(S)+\\p{Lu})", at: { g, at in
         t2.jsPrefix(at).jsTest("(?:rund|etwa|circa|ca\\.|über|unter|knapp|fast|mehr als|weniger als|genau)\(S)+\\z", .caseInsensitive)
             ? g[0]! : year(g[1]!)
     })
+    return text.jsReplace("(?<![\\p{L}0-9])(\\p{Lu}{1,3})([0-9]{1,2})(?![\\p{L}0-9])", template: "$1 $2")
 }
 
 /// tts-reader.js speakable: separators between parts of a line ("Von der Redaktion · 3. März 2024", "Wien | Kultur")

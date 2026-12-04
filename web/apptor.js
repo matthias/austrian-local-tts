@@ -33,9 +33,14 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
       if (w === w.toLowerCase()) into[w[0].toUpperCase() + w.slice(1)] ??= phones;   // Leo: lower case only
     }
   }
+  // Then an initialism no list has (ORF, SPÖ, NGOs) letter by letter (spelled), before the English fallback. The front
+  // of a hyphenated compound comes with its hyphen (ORF-Anfrage, UNO-Mission: "ORF-", "UNO-") and is looked up without.
   const merged = {...exceptions, ...plain, ...lexicon};
-  const lookup = Object.keys(english).length ? new Proxy(merged, {get: (t, w) => t[w] ??
-    (typeof w === "string" && Object.hasOwn(english, w.toLowerCase()) ? english[w.toLowerCase()] : undefined)}) : merged;
+  const lookup = new Proxy(merged, {get: (t, w) => {
+    if (typeof w !== "string") return t[w];
+    const bare = w.length > 1 && w.endsWith("-") ? w.slice(0, -1) : w;
+    return t[w] ?? t[bare] ?? spelled(bare) ?? (Object.hasOwn(english, bare.toLowerCase()) ? english[bare.toLowerCase()] : undefined);
+  }});
   const g2p = new G2P(ort, await ort.InferenceSession.create(g2pBytes, options("wasm")), g2pMeta,
     lookup, {...at, ...austrian, ...lexicon});
   if (known.size) splitCompounds(g2p, known);
@@ -124,6 +129,51 @@ function spokenOrdinals(text, ordinal) {
 
 // amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR after the number becomes €,
 // € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots, 0,50 € is fünfzig Cent
+// An initialism, letter by letter with the Austrian letter names (J "je", R "er"), the last letter stressed: ORF ->
+// oː ɛ ɾ ɛˈ f, NGOs -> the letters and s. apptor's model drops letters (ORF -> ɔɾf, USA -> uːsɑː, ÖBB -> øːbeː).
+// Up to 5 capitals; one followed by s needs 2 (Es, As are words); not a Roman numeral spokenRomans left (Rocky IV).
+// Initialisms said as words are in lexicon-at.json (NATO, UNO, NEOS, ...), which is looked up first.
+const LETTERS = {A: "ɑː", B: "b eː", C: "ts eː", D: "d eː", E: "eː", F: "ɛ f", G: "ɡ eː", H: "h ɑː", I: "iː", J: "j eː",
+  K: "k ɑː", L: "ɛ l", M: "ɛ m", N: "ɛ n", O: "oː", P: "p eː", Q: "k uː", R: "ɛ ɾ", S: "ɛ s", T: "t eː", U: "uː", V: "f aʊ",
+  W: "v eː", X: "ɪ k s", Y: "y p s i l ɔ n", Z: "ts ɛ t", Ä: "ɛː", Ö: "øː", Ü: "yː"};
+const CONSONANT = /^(?:b|d|f|ɡ|h|j|k|l|m|n|p|s|t|ts|v|ɾ)$/;
+export function spelled(w) {
+  const m = /^(?:(\p{Lu}{2,5})s|(\p{Lu}{1,5}))$/u.exec(w);
+  const caps = m && [...(m[1] ?? m[2])];
+  if (!caps || !caps.every((c) => Object.hasOwn(LETTERS, c)) || new RegExp(`^${ROMAN}$`).test(w)) return undefined;
+  const last = LETTERS[caps[caps.length - 1]].split(" "), v = last.findIndex((p) => !CONSONANT.test(p));
+  last[v] += "ˈ";
+  return [...caps.slice(0, -1).map((c) => LETTERS[c]), last.join(" "), ...(m[1] ? ["s"] : [])].join(" ");
+}
+
+// Numbers as they are said, before apptor's front end sees them (it reads 7.500 as "sieben.fünfhundert", 6:5 as a time,
+// 1960er as "tausendneunhundertsechziger" and Ö1 as one word "Öeins"):
+//   7.500, 350.000, 7 500 (no-break or thin space)  -> 7500
+//   1.234,5                                          -> tausendzweihundertvierunddreißig Komma fünf
+//   12.26 Uhr                                        -> 12:26 Uhr (zwölf Uhr sechsundzwanzig)
+//   6:5, 2:1-Sieg, 1-0-Auswärtssieg, das 1-2 war     -> 6 zu 5 (a result; a time always has two digits after the colon)
+//   2027-2028                                        -> 2027 bis 2028
+//   1960er, 1990ern                                  -> neunzehnhundertsechziger, neunzehnhundertneunzigern
+//   Ö1, CO2, A1                                      -> Ö 1, CO 2 (the letters, then the number; in spokenDates
+//                                                       after the ordinals, so "mit Ö1. Danach" stays a number)
+const RESULT = /^-\p{L}*(?:sieg|niederlage|erfolg|remis|unentschieden|pleite|triumph|endstand|halbzeitstand|pausenstand|zwischenstand|führung)/iu;
+export function spokenNumbers(text, cardinal) {
+  text = text.replace(/(?<![\d.,])\d{1,3}(?:[.\u00A0\u202F\u2009]\d{3})+(?!\d|\.\d)/g, (n) => n.replace(/\D/g, ""));
+  // 1100 to 1999 with decimals: apptor would read the whole number as a year (1234,5 -> zwölfhundertvierunddreißig)
+  text = text.replace(/(?<![\d.,])(1[1-9]\d\d),(\d+)(?![\d,]|\s?(?:€|Euro(?!\p{L})))/gu, (_, a, b) =>
+    `${cardinal(+a)} Komma ${[...b].map((d) => cardinal(+d)).join(" ")}`);
+  text = text.replace(/(?<![\d.,])([01]?\d|2[0-4])\.([0-5]\d)(?=\s?Uhr(?!\p{L}))/gu, "$1:$2");
+  text = text.replace(/(?<![\d.,:\p{L}-])(1[5-9]\d\d|20\d\d)[-–](1[5-9]\d\d|20\d\d)(?![\d\p{L}])/gu, "$1 bis $2");
+  text = text.replace(/(?<![\d.,:\p{L}-])(\d{1,2})([:-])(\d{1,2})(?![\d:])/gu, (all, a, sep, b, at, whole) => {
+    const after = whole.slice(at + all.length);
+    const result = RESULT.test(after) || (sep === ":" && b.length === 1) ||
+      (sep === "-" && /(?:^|[\s(])(?:das|ein|zum|beim|dem|einem)\s+$/iu.test(whole.slice(0, at)) && !/^-|^\s+\p{Lu}/u.test(after));
+    return result ? `${a} zu ${b}` : all;
+  });
+  return text.replace(/(?<![\d.,])(1[1-9])(\d)0(er|ern|ers)(?!\p{L})/gu, (_, h, d, end) =>
+    `${cardinal(+h)}hundert${+d ? cardinal(+d * 10) : ""}${end}`);
+}
+
 export function spokenAmounts(text) {
   text = text.replace(/(\d)\s?EUR(?![\p{L}\d])/gu, "$1 €");
   text = text.replace(/(?<![\p{L}\d])(?:€|EUR)\s?(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?![\d,.]?\d)/gu, "$1 €");
@@ -134,8 +184,8 @@ export function spokenAmounts(text) {
 }
 
 export function spokenDates(text, austrian, cardinal, ordinal) {
-  text = spokenAmounts(text);
-  const year = (y) => (+y >= 2010 && +y <= 2099 ? `zwanzig ${cardinal(+y % 100)}` : y);
+  text = spokenNumbers(spokenAmounts(text), cardinal);
+  const year =(y) => (+y >= 2010 && +y <= 2099 ? `zwanzig ${cardinal(+y % 100)}` : y);
   text = text.replace(/(?<![\d.,])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{4})(?!\d))?(?![\d])/g, (all, d, m, y) =>
     +d >= 1 && +d <= 31 && +m >= 1 && +m <= 12 ? `${+d}. ${austrian && +m === 1 ? "Jänner" : MONTHS[+m - 1]}${y ? " " + y : ""}` : all);
   text = text.replace(new RegExp(`(?<![\\d.,])(\\d{1,2})\\. (${MONTH})(?:( )(\\d{4})(?!\\d))?`, "gu"), (all, d, month, sp, y, at, whole) => {
@@ -146,8 +196,9 @@ export function spokenDates(text, austrian, cardinal, ordinal) {
   });
   // a year on its own: not a quantity ("2024 Euro", "2024 Besucher", "rund 2024")
   text = spokenOrdinals(spokenRomans(text, cardinal, ordinal), ordinal);
-  return text.replace(/(?<![\d.,\p{L}-])(20[1-9]\d)(?![\d]|[.,]\d|\s*[€%$]|\s+\p{Lu})/gu, (all, y, at, whole) =>
+  text = text.replace(/(?<![\d.,\p{L}-])(20[1-9]\d)(?![\d]|[.,]\d|\s*[€%$]|\s+\p{Lu})/gu, (all, y, at, whole) =>
     /(?:rund|etwa|circa|ca\.|über|unter|knapp|fast|mehr als|weniger als|genau)\s+$/iu.test(whole.slice(0, at)) ? all : year(y));
+  return text.replace(/(?<![\p{L}\d])(\p{Lu}{1,3})(\d{1,2})(?![\p{L}\d])/gu, "$1 $2");
 }
 
 class ApptorModel {
