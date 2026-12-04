@@ -7,9 +7,9 @@ letters-to-phonemes model, front end `apptor-tts.js` and Vocos post-filter), the
 [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) by marselnenaj, ONNX Runtime (Web and native) to run the
 models, and pronunciation dictionaries from German Wiktionary (via kaikki.org), CMUdict and SALB "Leo", an Austrian
 lexicon. In addition we handle special cases for dates (Jänner), ordinals, Roman numerals, amounts in Euro and Cent,
-numbers as said on Ö1 (thousands dots, 12.26 Uhr, results like 6:5, year ranges, 1960er, Ö1, CO2), initialisms
-letter by letter (ORF, SPÖ, ÖBB; NATO, UNO and NEOS are in the lexicon as words), compounds split into their words
-(Kaffeehauskultur), and technical and English terms from the lexicon and CMUdict.
+numbers as said on Ö1 (thousands dots, 12.26 Uhr, results like 6:5, year ranges, 1960er, Ö1, CO2), abbreviations
+letter by letter or as a word ([web/abbreviations-de.json](web/abbreviations-de.json): ORF, SPÖ, ÖBB; NATO, UNO, ZIB),
+compounds split into their words (Kaffeehauskultur), and technical and English terms from the lexicon and CMUdict.
 
 The TTS model is based on [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (apptor-tiny-tts-at: 4.5M
 parameters, 24 kHz, voices F2 and M2). To make it sound more "Austrian" it's using the model's accent control, trained
@@ -34,7 +34,7 @@ You will find applications for:
 | **iOS and macOS** | [swift/](swift/) | Swift package `ApptorTTS` (library, `apptor-say` CLI, tests) and the SwiftUI demo app |
 | **WordPress** | its own repository | WordPress plugin |
 | **Landing page** | [site/](site/) | the widget reading itself (`site/web` links to `web/`); GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
-| **Dictionaries, local server** | [scripts/](scripts/) | `serve.py` (local server); `build_dictionary.py`, `build_anglicisms.py`, `build_leo.py`, `build_english.py` (pronunciation dictionaries) |
+| **Dictionaries, local server** | [scripts/](scripts/) | `serve.py` (local server); `build_dictionary.py`, `build_anglicisms.py`, `build_leo.py`, `build_english.py` (pronunciation dictionaries); `build_abbreviations.py` (`web/abbreviations-de.json`); `build_austrian.py` (Austrian readings from Wiktionary, not yet in a release) |
 | **Measuring** | [measure/](measure/) | recorded speech against flash-voice's German front end (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply |
 
 ## Quick start
@@ -69,7 +69,7 @@ player.play("Eine Melange und einen Topfenstrudel, bitte.")
 
 ## Shared behaviour
 
-The web and Swift versions give the model the same input for the same text (`swift test` checks 66 texts against
+The web and Swift versions give the model the same input for the same text (`swift test` checks 67 texts against
 the web front end run in Node):
 
 - Tempo as shown 0,7–1,6×; "1,0×" is 1.15 for the model (`BASE_SPEED`).
@@ -79,10 +79,11 @@ the web front end run in Node):
   (2027-2028), decades (1960er), letters with a number (Ö1, CO2).
 - Same sentence split; 0.35 s between blocks, 0.12 s between sentences.
 - Same word lookups: `web/lexicon-at.json` (technical terms such as iOS, macOS, MB), Austrian readings and Leo,
-  Wiktionary, apptor's exceptions, then initialisms letter by letter (ORF, SPÖ, ÖBB; NATO, UNO, NEOS are in the
-  lexicon as words), then English words from CMUdict (any case: WordPress, Dropbox), then the
-  letters-to-phonemes model. By default the widget loads `anglicisms-de`, `leo-at` and `en-cmudict` (3.9 MB, about
-  0.9 MB compressed); the full Wiktionary dictionary (27.7 MB) only on request.
+  Wiktionary, apptor's exceptions, then abbreviations letter by letter, each letter a stressed word (ORF, SPÖ, ÖBB,
+  GmbH; `web/abbreviations-de.json` and a rule for the ones it does not list; a word in capitals it does not spell goes
+  to the model as if only its first letter were a capital: NATO, ZIB, WIEN), then English words from CMUdict (any case:
+  WordPress, Dropbox), then the letters-to-phonemes model. By default the widget loads `anglicisms-de`, `leo-at` and
+  `en-cmudict` (3.9 MB, about 0.9 MB compressed); the full Wiktionary dictionary (27.7 MB) only on request.
 
 ## Credits
 

@@ -28,12 +28,14 @@ final class G2P {
     private let english: WordTable?
     private let austrianDictionary: DictionaryMap?
     private let known: WordTable?
+    private let spell: Set<String>
+    private let asWord: Set<String>
     private(set) var cache: [String: [Unit]] = [:]
     var modelRuns = 0
 
     init(session: ORTSession, meta: G2PMeta, lexicon: [String: String], exceptions: [String: String],
          austrian: [String: String], plain: [WordTable], austrianDictionary: WordTable?, known: WordTable?,
-         english: WordTable? = nil) {
+         english: WordTable? = nil, abbreviations: [String: String] = [:]) {
         self.session = session
         self.meta = meta
         var ids: [String: Int64] = [:]
@@ -46,37 +48,24 @@ final class G2P {
         self.english = english
         self.austrianDictionary = austrianDictionary.map(DictionaryMap.init)
         self.known = known
+        spell = Set((abbreviations["_letters"] ?? "").split(separator: " ").map(String.init))
+        asWord = Set((abbreviations["_words"] ?? "").split(separator: " ").map(String.init))
     }
 
     var splitsCompounds: Bool { known != nil && known!.count > 0 }
 
-    // the merged maps of loadApptor: exceptions = {...apptor, ...plain, ...lexicon}, then an initialism letter by letter
-    // (spelled), then the English fallback by w.toLowerCase(); austrian = {...at, ...apptor, ...lexicon}. The front of a
-    // hyphenated compound ("ORF-" of ORF-Anfrage) is looked up without its hyphen.
+    // the merged maps of loadApptor: exceptions = {...apptor, ...plain, ...lexicon}, then the English fallback by
+    // w.toLowerCase(); austrian = {...at, ...apptor, ...lexicon}. The front of a hyphenated compound ("ORF-" of
+    // ORF-Anfrage) is looked up without its hyphen.
     func exception(_ w: String) -> String? {
-        let bare = w.jsLength > 1 && w.hasSuffix("-") ? String(w.dropLast()) : w
-        return merged(w) ?? (bare != w ? merged(bare) : nil) ?? G2P.spelled(bare) ?? nonEmptyValue(english?.phones(bare.lowercased()))
+        let bare = G2P.bareWord(w)
+        return merged(w) ?? (bare != w ? merged(bare) : nil) ?? nonEmptyValue(english?.phones(bare.lowercased()))
     }
+
+    static func bareWord(_ w: String) -> String { w.jsLength > 1 && w.hasSuffix("-") ? String(w.dropLast()) : w }
 
     private func merged(_ w: String) -> String? {
         nonEmptyValue(lexicon[w]) ?? plain.lazy.compactMap { $0.lookup(w) }.first ?? nonEmptyValue(apptorExceptions[w])
-    }
-
-    /// web/apptor.js spelled: an initialism (up to 5 capitals, or 2 to 5 and s) letter by letter with the Austrian letter
-    /// names, the last letter stressed: ORF -> oː ɛ ɾ ɛˈ f. Not a Roman numeral (Rocky IV).
-    private static let LETTERS: [Character: String] = ["A": "ɑː", "B": "b eː", "C": "ts eː", "D": "d eː", "E": "eː",
-        "F": "ɛ f", "G": "ɡ eː", "H": "h ɑː", "I": "iː", "J": "j eː", "K": "k ɑː", "L": "ɛ l", "M": "ɛ m", "N": "ɛ n",
-        "O": "oː", "P": "p eː", "Q": "k uː", "R": "ɛ ɾ", "S": "ɛ s", "T": "t eː", "U": "uː", "V": "f aʊ", "W": "v eː",
-        "X": "ɪ k s", "Y": "y p s i l ɔ n", "Z": "ts ɛ t", "Ä": "ɛː", "Ö": "øː", "Ü": "yː"]
-    private static let CONSONANTS: Set<String> = ["b", "d", "f", "ɡ", "h", "j", "k", "l", "m", "n", "p", "s", "t", "ts", "v", "ɾ"]
-    static func spelled(_ w: String) -> String? {
-        guard let m = w.jsMatches("^(?:(\\p{Lu}{2,5})s|(\\p{Lu}{1,5}))\\z").first else { return nil }
-        let caps = Array(m[1] ?? m[2]!)
-        guard caps.allSatisfy({ LETTERS[$0] != nil }), !w.jsTest("^(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3})\\z") else { return nil }
-        var last = LETTERS[caps.last!]!.split(separator: " ").map(String.init)
-        if let v = last.firstIndex(where: { !CONSONANTS.contains($0) }) { last[v] += "ˈ" }
-        return (caps.dropLast().map { LETTERS[$0]! } + [last.joined(separator: " ")] + (m[1] != nil ? ["s"] : []))
-            .joined(separator: " ")
     }
 
     func austrianEntry(_ w: String) -> String? {
@@ -151,7 +140,15 @@ final class G2P {
         return units
     }
 
+    /// web/apptor.js abbreviations: g2p.word as patched there (spelled letters joined; a word in capitals no list has
+    /// goes to the model with only its first letter a capital), then apptor's word.
     func word(_ w: String, _ austrian: Bool = false) throws -> [Unit] {
+        let bare = G2P.bareWord(w)
+        if let letters = spelled(bare, austrian) { return letters.flatMap { $0 } }
+        var w = w
+        if bare.codePoints.count > 1 && bare.jsTest(G2P.CAPITALS) && listed(bare, austrian) == nil {
+            w = String(bare.prefix(1)) + bare.dropFirst().lowercased() + String(w.dropFirst(bare.count))
+        }
         let units = G2P.prim(w, G2P.kaffee(w, try word1(w, austrian)))
         return austrian ? G2P.austrianRules(w, units) : units
     }
@@ -212,15 +209,60 @@ final class G2P {
         return G2P.units(units.joined(separator: " "))
     }
 
-    /// words of one chunk (patched by splitCompounds for the Austrian accent)
+    /// words of one chunk (patched by splitCompounds for the Austrian accent; a spelled abbreviation gives one word per
+    /// letter, web/apptor.js abbreviations)
     func words(_ piece: String, _ austrian: Bool = false) throws -> [[Unit]] {
-        if splitsCompounds && austrian { return try wordsSplit(piece) }
         var out: [[Unit]] = []
         for w in piece.split(separator: " ", omittingEmptySubsequences: true).map(String.init) {
+            if let letters = spelled(G2P.bareWord(w), austrian) { out.append(contentsOf: letters); continue }
+            if splitsCompounds && austrian { out.append(contentsOf: try wordsSplit(w)); continue }
             let u = try word(w, austrian)
             if !u.isEmpty { out.append(u) }
         }
         return out
+    }
+
+    // ---------------------------------------------------------------- abbreviations (web/apptor.js abbreviations)
+
+    private static let LETTERS: [String: String] = ["a": "ɑː", "b": "b eː", "c": "ts eː", "d": "d eː", "e": "eː", "f": "ɛ f",
+        "g": "ɡ eː", "h": "h ɑː", "i": "iː", "j": "j ɔ t", "k": "k ɑː", "l": "ɛ l", "m": "ɛ m", "n": "ɛ n", "o": "oː",
+        "p": "p eː", "q": "k uː", "r": "ɛ ɾ", "s": "ɛ s", "t": "t eː", "u": "uː", "v": "f aʊ", "w": "v eː", "x": "ɪ k s",
+        "y": "y p s ɪ l ɔ n", "z": "ts ɛ t", "ä": "ɛː", "ö": "øː", "ü": "yː", "ß": "ɛ s ts ɛ t"]
+    private static let LETTERS_AUSTRIAN: [String: String] = ["j": "j eː", "q": "k v eː"]
+    private static let VOWEL_LETTERS: Set<String> = ["a", "e", "i", "o", "u", "ä", "ö", "ü", "y"]
+    private static let CAPITALS = "^[A-ZÄÖÜ]+\\z"
+    private static let NOT_SPELLED = "^(?:[IVX]+|AB|AM|AN|DA|DU|EI|ER|ES|IM|IN|JA|JE|OB|SO|UM|WO|ZU|BE|BY|DO|GO|HI|IS|ME|MY|NO|OF|OH|ON|TO|UP|WE)\\z"
+    private static let SYLLABLE: String = {
+        let C = "[BCDFGHJKLMNPQRSTVWXZ]", V = "[AEIOUÄÖÜY]"
+        return "^(?:(?:Y|\(C))(?:\(V)(?:\(C)|\(V)))|\(V)(?:\(V)\(C)|\(C)\(V))"
+            + "|(?:S[CKLMNPTW]|[BDFGKPTW]R|[BCFGKPS]L|[CPST]H|TW|QU|KN)\(V)"
+            + "|\(V)(?:LL|FF|SS|DD|GG|NN|TT|CK|SK|ST|NT|ND|LT|LD|RT|RD|RM|RN|NG|NK|FT|CT|PT|MP|LF|LM|LK|CH|X.?))\\z"
+    }()
+
+    /// a reading a list has (not the model's, not the English fallback)
+    private func listed(_ w: String, _ austrian: Bool) -> String? {
+        (austrian ? austrianEntry(w) : nil) ?? merged(w)
+    }
+
+    /// An abbreviation said letter by letter -> its letters, each a word with a main stress; else nil.
+    func spelled(_ w: String, _ austrian: Bool) -> [[Unit]]? {
+        if w.jsTest(G2P.NOT_SPELLED) || listed(w, austrian) != nil { return nil }
+        let L = w.codePoints
+        if !spell.contains(w) {
+            if asWord.contains(w) || L.count < 2 || L.count > 6 || !L.allSatisfy({ G2P.LETTERS[$0.lowercased()] != nil }) { return nil }
+            let capitals = L.filter { $0 != $0.lowercased() }.count, vowels = L.map { G2P.VOWEL_LETTERS.contains($0.lowercased()) }
+            let caps = w.jsTest(G2P.CAPITALS)
+            let short = caps && (L.count == 2 || (L.count == 3 && !w.jsTest(G2P.SYLLABLE) && !isKnown(w)))
+            if !(short || (capitals >= 2 && !vowels.contains(true)) || (caps && L.count >= 4 && !vowels.suffix(3).contains(true))) {
+                return nil
+            }
+        }
+        return L.map { c in
+            let l = c.lowercased()
+            var units = G2P.units((austrian ? G2P.LETTERS_AUSTRIAN[l] : nil) ?? G2P.LETTERS[l]!)
+            if let v = units.firstIndex(where: { "aeiouyøɑɛɪɔ".contains($0.phone.first!) }) { units[v].stress = 1 }
+            return units
+        }
     }
 
     // ---------------------------------------------------------------- compounds (web/apptor.js splitCompounds)

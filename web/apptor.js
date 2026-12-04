@@ -9,8 +9,9 @@ const APPTOR = "vendor/apptor/apptor-tts.js";
 export async function loadApptor({ort, base, download, json, status, ep, vocosEp, vocos: withVocos, lexicon = {}, dictionaries = []}) {
   const {G2P, makeFrontEnd, Voice, trimTail, cardinal, ordinal} = await import(new URL(APPTOR, base).href);
   const dir = "models/apptor/";
-  const [F, exceptions, austrian, g2pMeta, meta, g2pBytes, ttsBytes, vocosBytes] = await Promise.all([
+  const [F, exceptions, austrian, abbreviationLists, g2pMeta, meta, g2pBytes, ttsBytes, vocosBytes] = await Promise.all([
     json(dir + "frontend-de.json"), json(dir + "exceptions-de.json"), json(dir + "austrian-de.json"),
+    json("abbreviations-de.json"),
     json(dir + "apptor-g2p-de.json"), json(dir + "apptor-tiny-tts-at.json"),
     download(dir + "apptor-g2p-de.onnx", "Lade apptor-G2P"),
     download(dir + "apptor-tiny-tts-at.onnx", "Lade apptor-tiny-tts-at"),
@@ -33,17 +34,18 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
       if (w === w.toLowerCase()) into[w[0].toUpperCase() + w.slice(1)] ??= phones;   // Leo: lower case only
     }
   }
-  // Then an initialism no list has (ORF, SPÖ, NGOs) letter by letter (spelled), before the English fallback. The front
-  // of a hyphenated compound comes with its hyphen (ORF-Anfrage, UNO-Mission: "ORF-", "UNO-") and is looked up without.
+  // The front of a hyphenated compound comes with its hyphen (ORF-Anfrage, UNO-Mission: "ORF-", "UNO-") and is looked
+  // up without it.
   const merged = {...exceptions, ...plain, ...lexicon};
   const lookup = new Proxy(merged, {get: (t, w) => {
     if (typeof w !== "string") return t[w];
-    const bare = w.length > 1 && w.endsWith("-") ? w.slice(0, -1) : w;
-    return t[w] ?? t[bare] ?? spelled(bare) ?? (Object.hasOwn(english, bare.toLowerCase()) ? english[bare.toLowerCase()] : undefined);
+    const bare = bareWord(w);
+    return t[w] ?? t[bare] ?? (Object.hasOwn(english, bare.toLowerCase()) ? english[bare.toLowerCase()] : undefined);
   }});
-  const g2p = new G2P(ort, await ort.InferenceSession.create(g2pBytes, options("wasm")), g2pMeta,
-    lookup, {...at, ...austrian, ...lexicon});
+  const austrianTable = {...at, ...austrian, ...lexicon};
+  const g2p = new G2P(ort, await ort.InferenceSession.create(g2pBytes, options("wasm")), g2pMeta, lookup, austrianTable);
   if (known.size) splitCompounds(g2p, known);
+  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w]);
   const voice = new Voice(ort, await ort.InferenceSession.create(ttsBytes, options(ep)), meta, makeFrontEnd(F, g2p));
   if (vocosBytes) { status("Starte apptor-Vocos"); voice.setVocos(await ort.InferenceSession.create(vocosBytes, options(vocosEp))); }
   return new ApptorModel(ort, voice, meta, trimTail, (text, au) => spokenDates(text, au, cardinal, ordinal));
@@ -129,21 +131,65 @@ function spokenOrdinals(text, ordinal) {
 
 // amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR after the number becomes €,
 // € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots, 0,50 € is fünfzig Cent
-// An initialism, letter by letter with the Austrian letter names (J "je", R "er"), the last letter stressed: ORF ->
-// oː ɛ ɾ ɛˈ f, NGOs -> the letters and s. apptor's model drops letters (ORF -> ɔɾf, USA -> uːsɑː, ÖBB -> øːbeː).
-// Up to 5 capitals; one followed by s needs 2 (Es, As are words); not a Roman numeral spokenRomans left (Rocky IV).
-// Initialisms said as words are in lexicon-at.json (NATO, UNO, NEOS, ...), which is looked up first.
-const LETTERS = {A: "ɑː", B: "b eː", C: "ts eː", D: "d eː", E: "eː", F: "ɛ f", G: "ɡ eː", H: "h ɑː", I: "iː", J: "j eː",
-  K: "k ɑː", L: "ɛ l", M: "ɛ m", N: "ɛ n", O: "oː", P: "p eː", Q: "k uː", R: "ɛ ɾ", S: "ɛ s", T: "t eː", U: "uː", V: "f aʊ",
-  W: "v eː", X: "ɪ k s", Y: "y p s i l ɔ n", Z: "ts ɛ t", Ä: "ɛː", Ö: "øː", Ü: "yː"};
-const CONSONANT = /^(?:b|d|f|ɡ|h|j|k|l|m|n|p|s|t|ts|v|ɾ)$/;
-export function spelled(w) {
-  const m = /^(?:(\p{Lu}{2,5})s|(\p{Lu}{1,5}))$/u.exec(w);
-  const caps = m && [...(m[1] ?? m[2])];
-  if (!caps || !caps.every((c) => Object.hasOwn(LETTERS, c)) || new RegExp(`^${ROMAN}$`).test(w)) return undefined;
-  const last = LETTERS[caps[caps.length - 1]].split(" "), v = last.findIndex((p) => !CONSONANT.test(p));
-  last[v] += "ˈ";
-  return [...caps.slice(0, -1).map((c) => LETTERS[c]), last.join(" "), ...(m[1] ? ["s"] : [])].join(" ");
+// Abbreviations (abbreviations-de.json; the rule of flash-voice-fork's g2p_de.py): "_letters" are spelled letter by
+// letter (ÖBB, AMS, ORF, VfGH), "_words" read as a word (NATO, UNO, ZIB). One neither lists is spelled if it is 2
+// capitals (TV, KI; not a short word such as GO or a Roman numeral), 3 capitals that cannot be said as a syllable and
+// are no known word (IBM; not ONE, SKY, UHR), has 2 or more capitals and no vowel (BMW, GmbH), or is 4 to 6 capitals
+// that end in 3 consonants (ÖAMTC). A reading a list has (lexicon, dictionaries, apptor's tables) wins. Each letter is
+// a word of its own with a main stress, as they are said (the voice takes its time for a stressed word); J and Q
+// Austrian with the accent at 0.5 or more ("je", "kwe"). Any other word in capitals (WIEN, ONE in "Google ONE") goes to
+// the model as if only its first letter were a capital: the model drops letters of capitals (ORF -> ɔɾf, USA -> uːsɑː).
+// The front of a hyphenated compound comes with its hyphen (ORF-Anfrage: "ORF-") and is judged without it.
+const LETTERS = {a: "ɑː", b: "b eː", c: "ts eː", d: "d eː", e: "eː", f: "ɛ f", g: "ɡ eː", h: "h ɑː", i: "iː", j: "j ɔ t",
+  k: "k ɑː", l: "ɛ l", m: "ɛ m", n: "ɛ n", o: "oː", p: "p eː", q: "k uː", r: "ɛ ɾ", s: "ɛ s", t: "t eː", u: "uː", v: "f aʊ",
+  w: "v eː", x: "ɪ k s", y: "y p s ɪ l ɔ n", z: "ts ɛ t", ä: "ɛː", ö: "øː", ü: "yː", ß: "ɛ s ts ɛ t"};
+const LETTERS_AUSTRIAN = {j: "j eː", q: "k v eː"};
+const VOWEL_LETTERS = new Set("aeiouäöüy");
+const CAPITALS = /^[A-ZÄÖÜ]+$/;
+const NOT_SPELLED = /^(?:[IVX]+|AB|AM|AN|DA|DU|EI|ER|ES|IM|IN|JA|JE|OB|SO|UM|WO|ZU|BE|BY|DO|GO|HI|IS|ME|MY|NO|OF|OH|ON|TO|UP|WE)$/;
+// three capitals that can be said as one or two syllables: C a consonant, V a vowel (Y at the start is a consonant)
+const C = "[BCDFGHJKLMNPQRSTVWXZ]", V = "[AEIOUÄÖÜY]";
+const SYLLABLE = new RegExp(`^(?:(?:Y|${C})(?:${V}(?:${C}|${V}))|${V}(?:${V}${C}|${C}${V})` +
+  `|(?:S[CKLMNPTW]|[BDFGKPTW]R|[BCFGKPS]L|[CPST]H|TW|QU|KN)${V}` +
+  `|${V}(?:LL|FF|SS|DD|GG|NN|TT|CK|SK|ST|NT|ND|LT|LD|RT|RD|RM|RN|NG|NK|FT|CT|PT|MP|LF|LM|LK|CH|X.?))$`);
+const bareWord = (w) => (w.length > 1 && w.endsWith("-") ? w.slice(0, -1) : w);
+
+export function abbreviations(g2p, {_letters = "", _words = ""}, known, listed) {
+  const spell = new Set(_letters.split(" ").filter(Boolean)), asWord = new Set(_words.split(" ").filter(Boolean));
+  const word = g2p.word.bind(g2p), words = g2p.words.bind(g2p);
+  // -> the letters, each [[phone, stress], ...], or null
+  function spelled(w, au) {
+    if (NOT_SPELLED.test(w) || listed(w, au)) return null;
+    const L = [...w];
+    if (!spell.has(w)) {
+      if (asWord.has(w) || L.length < 2 || L.length > 6 || !L.every((c) => Object.hasOwn(LETTERS, c.toLowerCase()))) return null;
+      const capitals = L.filter((c) => c !== c.toLowerCase()).length, vowels = L.map((c) => VOWEL_LETTERS.has(c.toLowerCase()));
+      const caps = CAPITALS.test(w);
+      const short = caps && (L.length === 2 || (L.length === 3 && !SYLLABLE.test(w) && !known.has(w.toLowerCase())));
+      if (!(short || (capitals >= 2 && !vowels.some(Boolean)) || (caps && L.length >= 4 && !vowels.slice(-3).some(Boolean))))
+        return null;
+    }
+    return L.map((c) => {
+      const units = ((au && LETTERS_AUSTRIAN[c.toLowerCase()]) || LETTERS[c.toLowerCase()]).split(" ").map((u) => [u, 0]);
+      units[units.findIndex(([u]) => "aeiouyøɑɛɪɔ".includes(u[0]))][1] = 1;
+      return units;
+    });
+  }
+  g2p.word = async (w, au = false) => {
+    const bare = bareWord(w), letters = spelled(bare, au);
+    if (letters) return letters.flat();
+    if ([...bare].length > 1 && CAPITALS.test(bare) && !listed(bare, au))
+      w = bare[0] + bare.slice(1).toLowerCase() + w.slice(bare.length);   // the model garbles words in capitals
+    return word(w, au);
+  };
+  g2p.words = async (piece, au = false) => {
+    const out = [];
+    for (const w of piece.split(" ").filter(Boolean)) {
+      const letters = spelled(bareWord(w), au);
+      out.push(...(letters || await words(w, au)));
+    }
+    return out;
+  };
 }
 
 // Numbers as they are said, before apptor's front end sees them (it reads 7.500 as "sieben.fünfhundert", 6:5 as a time,

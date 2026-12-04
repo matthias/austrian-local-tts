@@ -174,7 +174,8 @@ public final class ApptorTTS: @unchecked Sendable {
         let g2pSession = try ORTSession(path: try file("apptor-g2p-de.onnx"), threads: 1)
         let g2p = G2P(session: g2pSession, meta: try json("apptor-g2p-de.json", G2PMeta.self), lexicon: lexicon,
                       exceptions: try words("exceptions-de.json"), austrian: try words("austrian-de.json"),
-                      plain: plain, austrianDictionary: austrian, known: known, english: english)
+                      plain: plain, austrianDictionary: austrian, known: known, english: english,
+                      abbreviations: try words("abbreviations-de.json"))
         phonemizer = Phonemizer(tables: tables, g2p: g2p, maxTokens: meta.max_tokens)
         let tts = try ORTSession(path: try file("apptor-tiny-tts-at.onnx"), threads: options.threads)
         let vocos = options.loadVocos ? try ORTSession(path: try file("apptor-vocos-de.int8.onnx"), threads: options.threads) : nil

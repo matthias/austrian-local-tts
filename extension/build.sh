@@ -30,7 +30,7 @@ for browser in $BROWSERS; do
   cp -R src/icons "$out/icons"
   # The host page's side: the worker with what it imports, the player, the apptor model, ONNX Runtime Web, dictionaries.
   for f in "$WEB"/*.js; do case $(basename "$f") in sentences.js|tts-reader.js|tts-reader-embed.js) ;; *) cp "$f" "$out/web/" ;; esac; done
-  cp "$WEB/lexicon-at.json" "$out/web/"
+  cp "$WEB/lexicon-at.json" "$WEB/abbreviations-de.json" "$out/web/"
   [ ! -f "$WEB/models/files.json" ] || cp "$WEB/models/files.json" "$out/web/models/"
   cp -R "$WEB/models/apptor" "$out/web/models/apptor"
   # .dict, not .json: Mozilla's linter refuses to parse a JSON file of this size (FILE_TOO_LARGE)

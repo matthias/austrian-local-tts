@@ -1,5 +1,5 @@
 {
-  "_": "word: apptor phones, stress mark on the stressed vowel; wins over the letters-to-phonemes model in both accents (tts-reader.js, ApptorTTS). Also matched in lower case, capitalised and upper case. Technical and English terms are read as they are said in German.",
+  "_": "word: apptor phones, stress mark on the stressed vowel; wins over the letters-to-phonemes model in both accents (tts-reader.js, ApptorTTS). Also matched in lower case, capitalised and upper case. Technical and English terms are read as they are said in German; names as Austrian news readers say them (Abascal, Huang).",
   "Melange": "m eː l ɔˈ ŋ ʃ",
   "Melangen": "m eː l ɔˈ ŋ ʃ ə n",
   "Legende": "l eː ɡ ɛˈ n d ə",
@@ -78,5 +78,25 @@
   "ESA": "eːˈ z a",
   "WIFO": "v iːˈ f oː",
   "AIDS": "eːˈ t s",
-  "ÖAMTC": "øː ɑː ɛ m t eː ts eːˈ"
+  "One": "v aˈ n",
+  "Home": "h oːˈ m",
+  "Prime": "p r aɪˈ m",
+  "Store": "s t oːˈ ɐ",
+  "Music": "m j uːˈ z ɪ k",
+  "Lite": "l aɪˈ t",
+  "Fun": "f aˈ n",
+  "Sun": "s aˈ n",
+  "Big": "b ɪˈ k",
+  "Meet": "m iːˈ t",
+  "Family": "f ɛˈ m ɪ l i",
+  "Abascal": "a b a s k aˈ l",
+  "Gerald": "ɡ eːˈ r a l t",
+  "Hezbollah": "h ɪ s b ɔ l ɑːˈ",
+  "Hisbollah": "h ɪ s b ɔ l ɑːˈ",
+  "Huang": "h v aˈ ŋ",
+  "Kucher": "k uːˈ x ɐ",
+  "Rodrigo": "r oː d r iːˈ ɡ oː",
+  "Raphael": "r ɑːˈ f ɛ l",
+  "UNESCO": "uː n ɛˈ s k oː",
+  "UNICEF": "uːˈ n iː ts ɛ f"
 }

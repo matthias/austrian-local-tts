@@ -22,6 +22,10 @@ Pronunciation dictionaries (release "dictionaries-1" of this repository, built b
   kaikki.org extract made with wiktextract by Tatu Ylonen. Content by the Wiktionary contributors, CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/). Changed: pronunciations converted to apptor phones and a
   subset selected. These derived files are shared under CC BY-SA 4.0.
+- web/abbreviations-de.json (in this repository, built by scripts/build_abbreviations.py, from flash-voice-fork):
+  which abbreviations are spelled and which are read as a word, from the pronunciations of German Wiktionary
+  (kaikki.org extract) and a hand list. Wiktionary content by the Wiktionary contributors, CC BY-SA 4.0; this file
+  is shared under CC BY-SA 4.0.
 - en-cmudict.json: derived from the CMU Pronouncing Dictionary (https://github.com/cmusphinx/cmudict),
   Copyright (C) 1993-2015 Carnegie Mellon University, BSD-2-Clause (LICENSE-cmudict.txt in the release).
   Changed: ARPAbet converted to apptor phones, words known to German Wiktionary removed.
