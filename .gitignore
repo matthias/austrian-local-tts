@@ -11,3 +11,10 @@ xcuserdata/
 DerivedData/
 __pycache__/
 swift/Demo/build/
+measure/incoming/*
+!measure/incoming/README.md
+measure/data/
+measure/report*/
+measure/models/
+measure/venv
+measure/*.log

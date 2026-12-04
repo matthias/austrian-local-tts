@@ -15,6 +15,7 @@ Landing page with the widget reading itself: [site/index.html](site/index.html) 
 | [swift/](swift/) | Swift package `ApptorTTS` (library, `apptor-say` CLI, tests) and the SwiftUI demo app | [swift/README.md](swift/README.md) |
 | [site/](site/) | landing page (`site/web` links to `web/`) | |
 | [scripts/](scripts/) | `serve.py` (local server); `build_dictionary.py`, `build_anglicisms.py`, `build_leo.py`, `build_english.py` (pronunciation dictionaries) | |
+| [measure/](measure/) | finds where flash-voice's German front end reads something else than recorded speakers (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply | [measure/README.md](measure/README.md) |
 
 The WordPress plugin lives in its own repository.
 
