@@ -72,8 +72,10 @@ content.js  (content script, in the page)           host.js  (the extension's ow
 - **Models are bundled**, nothing is downloaded at run time. The host drops the worker after 10 minutes without
   speech; Chrome's offscreen document closes 5 minutes after the last tab with the reader is gone.
 - Chrome uses WebGPU in the offscreen document's worker (measured: models ready in 5 to 8.5 s on first use, later
-  starts under 1 s). Firefox uses single-threaded WASM where it has no WebGPU: about 10 s to load, synthesis only a
-  little faster than real time.
+  starts under 1 s). Firefox always uses single-threaded WASM (`ep="wasm"` on the reader, set in `content.js`): its
+  WebGPU is there on macOS, but ONNX Runtime's shaders do not compile on it ("Failed to create a WebGPU compute
+  pipeline … no matching function for call to 'set_output_by_indices'", Developer Edition 162). About 10 s to load,
+  synthesis only a little faster than real time.
 
 ### What is read
 
@@ -145,6 +147,8 @@ the way:
 - Firefox suspends an idle background page; the content script pings it every 20 s while reading. After a pause of
   more than 30 s the background page and the models are gone; "resume" then loads them again (about 10 s). If audio
   cannot start then (no toolbar click since), the control says so: click the toolbar button.
+- Firefox: while a second Firefox runs (another profile, or a test browser), the background page's audio stays
+  suspended and the control says "Ton blockiert". Seen with two instances on one Mac; one alone plays.
 - Chrome: an AI pick needs Gemini Nano to be on the device already (`chrome://on-device-internals`).
 - 117 MB per build: the Chrome Web Store accepts that; addons.mozilla.org lints it without errors
   (`web-ext lint`: 0 errors, 10 warnings from `innerHTML` in the widget, dynamic `import()` in the worker and ONNX
@@ -164,11 +168,13 @@ Last run against `web/` at 06f9959 (tempo 0,7–1,6×, `exclude` / `data-tts`, c
 | Start at a selection | yes (local test page) | not run |
 | AI pick | with a stand-in `LanguageModel` in the host: prompt, pick, rule check (a too-small pick is refused), selector stored and reused | no model: rules |
 | `web-ext lint` | | 0 errors |
+| Heard by ear | branded Chrome 158, unpacked | Firefox Developer Edition 162 with a window (`web-ext run`), WASM |
 
-Not verified: sound by ear (both browsers ran headless), the `Alt+Shift+V` shortcut (same handler as the button),
-Gemini Nano itself (the test browser has no model), branded Chrome/Edge, Safari at run time, github.com itself (it
+Headless Firefox has no WebGPU, so the shader error above only showed with a window; a run with a window after the
+change reads on. Not verified: the `Alt+Shift+V` shortcut (same handler as the button),
+Gemini Nano itself (the test browser has no model), Edge, Safari at run time, github.com itself (it
 answered 404 to this machine; docs.github.com has the stricter CSP). Two headless browsers running at the same time
-kept Firefox's audio from starting; alone it starts within 0.1 s.
+kept Firefox's audio from starting; alone it starts within 0.1 s (see Limits).
 
 ## Credits
 
