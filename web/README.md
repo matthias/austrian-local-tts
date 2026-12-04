@@ -96,7 +96,7 @@ Test page: `web/widget-test.html` (its sidebar switches the look, control and `p
 
 apptor's letters-to-phonemes model imitates eSpeak NG, mistakes included (Melange, Legende, Musiker, Milchschaum),
 and reads English words as German. Word lists go in front of it. `web/build.sh` downloads them from the release
-[dictionaries-1](https://github.com/matthias/tts-reader/releases/tag/dictionaries-1). Without a `dictionary` attribute
+[dictionaries-1](https://github.com/matthias/austrian-local-tts/releases/tag/dictionaries-1). Without a `dictionary` attribute
 the widget loads `anglicisms-de`, `leo-at` and `en-cmudict`; `dictionary="none"` loads none; a list replaces the
 default:
 

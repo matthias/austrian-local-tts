@@ -98,7 +98,7 @@ const TEXT = {
     howWhile: "Während des Vorlesens",
     howSaved: "Stimme und Tempo werden in diesem Browser gespeichert.",
     about: "Synthetische Stimme, erzeugt in Ihrem Browser: Der Text verlässt das Gerät nicht. Beim ersten Vorlesen werden die Sprachmodelle einmalig geladen (einige 10 MB).",
-    credit: 'Stimme: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> von apptor (Apache-2.0) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/tts-reader" target="_blank" rel="noopener">tts-reader</a>'},
+    credit: 'Stimme: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> von apptor (Apache-2.0) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/austrian-local-tts" target="_blank" rel="noopener">austrian-local-tts</a>'},
   en: {play: "Read aloud", pause: "Pause", resume: "Resume", female: "Female voice", male: "Male voice",
     speed: "Speed", note: "Synthetic voice", idle: "Listen to this text", loading: "Loading voice", download: "Downloading voice …",
     starting: "Starting voice …", first: "Preparing the first sentence …",
@@ -117,7 +117,7 @@ const TEXT = {
     howWhile: "While reading",
     howSaved: "Voice and speed are saved in this browser.",
     about: "Synthetic voice, made in your browser: the text does not leave the device. The first time, the speech models are downloaded once (some 10 MB).",
-    credit: 'Voice: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> by apptor (Apache-2.0) · Dictionaries: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/tts-reader" target="_blank" rel="noopener">tts-reader</a>'},
+    credit: 'Voice: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> by apptor (Apache-2.0) · Dictionaries: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/austrian-local-tts" target="_blank" rel="noopener">austrian-local-tts</a>'},
 };
 const OFF = /^(off|false|0|no)$/i;
 const mb = (bytes) => { const v = bytes / 1e6; return v.toLocaleString("de", {maximumFractionDigits: v < 10 ? 1 : 0}); };

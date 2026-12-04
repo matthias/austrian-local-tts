@@ -184,7 +184,7 @@ struct ReaderView: View {
             if case let .failed(message) = player.state { Text(message).foregroundStyle(.red).font(.caption) }
             Text("Synthetische Stimme. Tippe auf einen Satz, um dort weiterzulesen.")
                 .font(.caption).foregroundStyle(.secondary)
-            Text("Stimme: [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) von [apptor](https://apptor.at) (Apache-2.0, Vocos MIT) · ONNX Runtime (Microsoft, MIT) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMU Pronouncing Dictionary (BSD), SALB Leo (BSD) · [tts-reader](https://github.com/matthias/tts-reader)")
+            Text("Stimme: [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) von [apptor](https://apptor.at) (Apache-2.0, Vocos MIT) · ONNX Runtime (Microsoft, MIT) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMU Pronouncing Dictionary (BSD), SALB Leo (BSD) · [austrian-local-tts](https://github.com/matthias/austrian-local-tts)")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }

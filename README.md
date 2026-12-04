@@ -1,4 +1,4 @@
-# tts-reader
+# austrian-local-tts
 
 Read text aloud in Austrian German, on the device: a `<tts-reader>` element for web pages, a browser extension and a
 Swift package for iOS and macOS. All three run [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at)
@@ -82,7 +82,7 @@ This project puts other people's work in front of readers. Thank you:
 
 Code in this repository: Apache-2.0 ([LICENSE](LICENSE)); full notices in [NOTICE](NOTICE). Model files and
 dictionaries are downloaded, not committed: the voice from Hugging Face, the dictionaries from the release
-[dictionaries-1](https://github.com/matthias/tts-reader/releases/tag/dictionaries-1). The Wiktionary-derived
+[dictionaries-1](https://github.com/matthias/austrian-local-tts/releases/tag/dictionaries-1). The Wiktionary-derived
 dictionaries are CC BY-SA 4.0: a site that serves them shares them under that licence and credits Wiktionary. The
 voice is synthetic; while reading, the widget says so under the button ("Synthetische Stimme"), and its settings
 dialog names the voice and dictionaries.

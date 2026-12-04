@@ -24,7 +24,7 @@ done
 for f in frontend-de.json exceptions-de.json austrian-de.json; do curl -sfL -o models/apptor/$f $HF/web/$f; done
 curl -sfL -o vendor/apptor/apptor-tts.js $HF/web/apptor-tts.js
 curl -sfL -o vendor/apptor/LICENSE $HF/LICENSE
-DICT=https://github.com/matthias/tts-reader/releases/download/dictionaries-1
+DICT=https://github.com/matthias/austrian-local-tts/releases/download/dictionaries-1
 for f in anglicisms-de.json en-cmudict.json leo-at.json wiktionary-de.json; do curl -sfL -o models/$f $DICT/$f; done
 curl -sfL -o models/LICENSE-cmudict.txt $DICT/LICENSE-cmudict.txt
 python3 manifest.py
