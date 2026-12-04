@@ -123,12 +123,14 @@ function spokenOrdinals(text, ordinal) {
 }
 
 // amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR after the number becomes €,
-// € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots
+// € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots, 0,50 € is fünfzig Cent
 export function spokenAmounts(text) {
   text = text.replace(/(\d)\s?EUR(?![\p{L}\d])/gu, "$1 €");
   text = text.replace(/(?<![\p{L}\d])(?:€|EUR)\s?(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?![\d,.]?\d)/gu, "$1 €");
   text = text.replace(/(\d),[-–]{1,2}(?=\s?(?:€|Euro(?!\p{L})))/gu, "$1");
-  return text.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?=(?:,\d{1,2})?\s?(?:€|Euro(?!\p{L})))/gu, (n) => n.replaceAll(".", ""));
+  text = text.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?=(?:,\d{1,2})?\s?(?:€|Euro(?!\p{L})))/gu, (n) => n.replaceAll(".", ""));
+  // under one Euro: 0,50 € -> fünfzig Cent, 0,01 € -> ein Cent
+  return text.replace(/(?<![\d.,])0,(\d{2})\s?(?:€|Euro(?!\p{L}))/gu, (all, c) => +c === 0 ? all : +c === 1 ? "ein Cent" : `${+c} Cent`);
 }
 
 export function spokenDates(text, austrian, cardinal, ordinal) {

@@ -105,13 +105,19 @@ func spokenOrdinals(_ text: String) -> String {
 }
 
 /// web/apptor.js spokenAmounts: amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR
-/// after the number becomes €, € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots.
+/// after the number becomes €, € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots,
+/// 0,50 € is fünfzig Cent.
 func spokenAmounts(_ text: String) -> String {
     var text = text.jsReplace("([0-9])\(S)?EUR(?![\\p{L}0-9])", template: "$1 €")
     text = text.jsReplace("(?<![\\p{L}0-9])(?:€|EUR)\(S)?([0-9]+(?:\\.[0-9]{3})*(?:,[0-9]{1,2})?)(?![0-9,.]?[0-9])", template: "$1 €")
     text = text.jsReplace("([0-9]),[-–]{1,2}(?=\(S)?(?:€|Euro(?!\\p{L})))", template: "$1")
-    return text.jsReplace("(?<![0-9.,])[0-9]{1,3}(?:\\.[0-9]{3})+(?=(?:,[0-9]{1,2})?\(S)?(?:€|Euro(?!\\p{L})))") { g in
+    text = text.jsReplace("(?<![0-9.,])[0-9]{1,3}(?:\\.[0-9]{3})+(?=(?:,[0-9]{1,2})?\(S)?(?:€|Euro(?!\\p{L})))") { g in
         g[0]!.replacingOccurrences(of: ".", with: "")
+    }
+    // under one Euro: 0,50 € -> fünfzig Cent, 0,01 € -> ein Cent
+    return text.jsReplace("(?<![0-9.,])0,([0-9]{2})\(S)?(?:€|Euro(?!\\p{L}))") { g in
+        let c = Int(g[1]!)!
+        return c == 0 ? g[0]! : c == 1 ? "ein Cent" : "\(c) Cent"
     }
 }
 
