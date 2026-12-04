@@ -150,7 +150,43 @@ final class G2P {
             w = String(bare.prefix(1)) + bare.dropFirst().lowercased() + String(w.dropFirst(bare.count))
         }
         let units = G2P.prim(w, G2P.kaffee(w, try word1(w, austrian)))
-        return austrian ? G2P.austrianRules(w, units) : units
+        return austrian ? G2P.austrianUnits(w, G2P.austrianRules(w, units)) : units
+    }
+
+    private static let VOWEL_PHONES: Set<String> = ["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ə", "ɐ", "ɜ", "ɪ", "i", "iː", "ɔ", "oː",
+        "ʊ", "uː", "y", "yː", "œ", "øː", "aɪ", "aʊ", "ɔø", "ʊɐ"]
+    private static let GLIDE_BEFORE: Set<String> = ["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ɔ", "oː"]
+
+    /// web/apptor.js austrianUnits: Austrian readings after apptor's own, as Ö1 news readers say them. t s -> ts (Leo
+    /// writes the affricate at a syllable's end as two phones: Gerichtshof); ts i a -> ts j a (sozial, Potenzial,
+    /// Initiative; not ziehen); ö, ä or ü + h + en at the end, or + h + er before a vowel, contracted (erhöhen, höhere).
+    static func austrianUnits(_ w: String, _ units: [Unit]) -> [Unit] {
+        var out: [Unit] = []
+        for u in units {
+            if u.phone == "s", let last = out.last, last.phone == "t" { out[out.count - 1] = Unit("ts", Swift.max(last.stress, u.stress)) }
+            else { out.append(u) }
+        }
+        var i = 0
+        while i + 2 < out.count {
+            if out[i].phone == "ts", out[i + 1].phone == "i" || (out[i + 1].phone == "iː" && out[i + 1].stress == 0),
+               GLIDE_BEFORE.contains(out[i + 2].phone) {
+                out[i + 2] = Unit(out[i + 2].phone, Swift.max(out[i + 1].stress, out[i + 2].stress))
+                out[i + 1] = Unit("j", 0)
+            }
+            i += 1
+        }
+        if w.jsTest("[äöü]he(?:n\\z|r[aeiouäöü])", .caseInsensitive) {
+            i = 0
+            while i + 2 < out.count {
+                if out[i].phone.hasSuffix("ː"), ["ə", "ɜ", "ɐ"].contains(out[i + 1].phone), out[i + 1].stress == 0,
+                   (out[i + 2].phone == "n" && i + 3 == out.count) ||
+                    (["r", "ɾ"].contains(out[i + 2].phone) && i + 3 < out.count && VOWEL_PHONES.contains(out[i + 3].phone)) {
+                    out.remove(at: i + 1)
+                }
+                i += 1
+            }
+        }
+        return out
     }
 
     /// word1 as patched by splitCompounds (when dictionaries are loaded), else the original.
@@ -281,7 +317,7 @@ final class G2P {
     private var excluded: String?
 
     private static let SHORT = "^(dom|hof|weg|see|tor|amt|rat|bad|tag|bau|eck|ort|zug|bus|bahn)\\z"
-    private static let SUFFIX = "^(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end|erin|erinnen|ation|ationen|ismus|ität)\\z"
+    private static let SUFFIX = "^(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end|erin|erinnen|ation|ationen|ismus|ität|ster|sten|stem|stes|ester|esten|estem|estes)\\z"
     private static let LINKS = ["", "s", "n", "en", "es"]
     private static let LINK_UNITS: [String: [Unit]] = ["": [], "s": [Unit("s", 0)], "n": [Unit("n", 0)],
         "en": [Unit("ə", 0), Unit("n", 0)], "es": [Unit("ə", 0), Unit("s", 0)], "er": [Unit("ɜ", 0)], "r": []]
@@ -297,6 +333,14 @@ final class G2P {
     }
 
     private func isShort(_ w: String) -> Bool { w.jsTest(G2P.SHORT, .caseInsensitive) }
+
+    /// the end of head that is the s of tail's st, sp or sch (Gazas|treifen: "s"; Grünst|reifen: "st"), else ""
+    private static func takenS(_ head: String, _ tail: String) -> String {
+        if head.jsTest("s\\z", .caseInsensitive) && tail.jsTest("^(?:t|p|ch)", .caseInsensitive) { return head.jsSlice(-1) }
+        if head.jsTest("s[tp]\\z", .caseInsensitive) && tail.jsTest("^[rl]", .caseInsensitive) { return head.jsSlice(-2) }
+        if head.jsTest("sch\\z", .caseInsensitive) && tail.jsTest("^[lmnw]", .caseInsensitive) { return head.jsSlice(-3) }
+        return ""
+    }
     private func isSuffix(_ w: String) -> Bool { w.jsTest(G2P.SUFFIX, .caseInsensitive) }
 
     /// the best split of w into known parts: fewest parts, then without linking letters, then the most even
@@ -316,6 +360,11 @@ final class G2P {
                     if (!link.isEmpty && !head.hasSuffix(link)) || isSuffix(tail) { continue }
                     let h = link.isEmpty ? head : head.jsSlice(0, -link.jsLength)
                     if h.jsLength < 4 || !isKnown(h) { continue }
+                    // a part does not end in the s of the next part's st, sp or sch when the split with that s at the
+                    // next part's start also has known parts (Gaza|streifen, not Gazas|treifen)
+                    let s = link.isEmpty ? G2P.takenS(h, tail) : ""
+                    if !s.isEmpty && h.jsLength - s.jsLength >= 4 && isKnown(h.jsSlice(0, -s.jsLength))
+                        && best((s + tail).jsCapitalized, true) != nil { continue }
                     guard let rest = best(tail.jsCapitalized, true) else { continue }
                     let c = Best(parts: [Part(part: h, link: link)] + rest.parts, links: rest.links + (rank != 0 ? 1 : 0),
                                  min: Swift.min(h.jsLength, rest.min))
@@ -382,6 +431,11 @@ final class G2P {
         for (k, p) in parts.enumerated() {
             var u = try word(k > 0 ? p.part.jsCapitalized : p.part, austrian).map { Unit($0.phone, k > 0 && $0.stress == 1 ? 2 : $0.stress) }
             if p.link == "r", let last = u.last, last.phone == "ə" { u[u.count - 1] = Unit("ɜ", 0) }   // Landstraße + r
+            if p.link == "s", let last = u.last, last.phone == "t" {                                   // Staat + s
+                u[u.count - 1] = Unit("ts", last.stress)
+                out.append(u)
+                continue
+            }
             out.append(u + (G2P.LINK_UNITS[p.link] ?? []))
         }
         return out

@@ -44,6 +44,7 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
   }});
   const austrianTable = {...at, ...austrian, ...lexicon};
   const g2p = new G2P(ort, await ort.InferenceSession.create(g2pBytes, options("wasm")), g2pMeta, lookup, austrianTable);
+  austrianReadings(g2p);
   if (known.size) splitCompounds(g2p, known);
   abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w]);
   const voice = new Voice(ort, await ort.InferenceSession.create(ttsBytes, options(ep)), meta, makeFrontEnd(F, g2p));
@@ -297,9 +298,43 @@ class ApptorModel {
   }
 }
 
+// Austrian readings after apptor's own (accent 0.5 or more), as Ö1 news readers say them:
+//   t s -> ts                Leo writes the affricate at a syllable's end as two phones (Gerichtshof, abends)
+//   ts i a -> ts j a         -zial, -ziell, -tiativ, -tion: sozial, Potenzial, Initiative (not ziehen, Ziehung)
+//   øː ə n -> øː n           ö, ä or ü + h + en at the end, or + h + er before a vowel: erhöhen, frühen, höhere, nähere
+const VOWEL_PHONES = new Set(["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ə", "ɐ", "ɜ", "ɪ", "i", "iː", "ɔ", "oː", "ʊ", "uː", "y", "yː",
+  "œ", "øː", "aɪ", "aʊ", "ɔø", "ʊɐ"]);
+const GLIDE_BEFORE = new Set(["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ɔ", "oː"]);
+function austrianUnits(w, units) {
+  const out = [];
+  for (const [u, s] of units) {
+    const last = out[out.length - 1];
+    if (u === "s" && last?.[0] === "t") out[out.length - 1] = ["ts", Math.max(last[1], s)];
+    else out.push([u, s]);
+  }
+  for (let i = 0; i + 2 < out.length; i++)
+    if (out[i][0] === "ts" && (out[i + 1][0] === "i" || (out[i + 1][0] === "iː" && !out[i + 1][1])) && GLIDE_BEFORE.has(out[i + 2][0])) {
+      out[i + 2] = [out[i + 2][0], Math.max(out[i + 1][1], out[i + 2][1])];
+      out[i + 1] = ["j", 0];
+    }
+  if (/[äöü]he(?:n$|r[aeiouäöü])/iu.test(w))
+    for (let i = 0; i + 2 < out.length; i++)
+      if (out[i][0].endsWith("ː") && ["ə", "ɜ", "ɐ"].includes(out[i + 1][0]) && !out[i + 1][1] &&
+          ((out[i + 2][0] === "n" && i + 3 === out.length) || (["r", "ɾ"].includes(out[i + 2][0]) && VOWEL_PHONES.has(out[i + 3]?.[0]))))
+        out.splice(i + 1, 1);
+  return out;
+}
+function austrianReadings(g2p) {
+  const word = g2p.word.bind(g2p);
+  g2p.word = async (w, au = false) => (au ? austrianUnits(w, await word(w, au)) : word(w, au));
+}
+
 // Compounds. A word a dictionary lists is split only where its entry marks a compound (a secondary stress: Kaffeehaus,
 // Milchschaum; not Generation). A word no list has (Kaffeehauskultur, Mariahilferstraße) is split into the fewest known
 // parts; if only its end is a known word (…straße, …gasse, …dom), the front goes to apptor's model as one piece.
+// A part does not end in the s of the next part's st, sp or sch when the split with that s at the next part's start also
+// has known parts (Gaza|streifen, not Gazas|treifen; Grün|streifen, not Grünst|reifen; Lohn|steuer, not Lohns|teuer).
+// The endings of superlatives (-ster, -esten) are not parts.
 // Main stress on the first part, the rest secondary. Austrian (accent 0.5 or more): the parts are handed to the model as
 // separate words (Kaffee | haus), so the first part keeps its full length.
 export function splitCompounds(g2p, known) {
@@ -308,8 +343,11 @@ export function splitCompounds(g2p, known) {
   const cap = (w) => w[0].toUpperCase() + w.slice(1);
   const isKnown = (w) => known.has(w.toLowerCase());
   const SHORT = /^(dom|hof|weg|see|tor|amt|rat|bad|tag|bau|eck|ort|zug|bus|bahn)$/i;   // 3-letter last parts allowed
-  const SUFFIX = /^(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end|erin|erinnen|ation|ationen|ismus|ität)$/i;
+  const SUFFIX = /^(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end|erin|erinnen|ation|ationen|ismus|ität|ster|sten|stem|stes|ester|esten|estem|estes)$/i;
   const LINKS = ["", "s", "n", "en", "es"];
+  // the end of head that is the s of tail's st, sp or sch (Gazas|treifen: "s"; Grünst|reifen: "st"), else ""
+  const takenS = (head, tail) => /s$/i.test(head) && /^(?:t|p|ch)/i.test(tail) ? head.slice(-1)
+    : /s[tp]$/i.test(head) && /^[rl]/i.test(tail) ? head.slice(-2) : /sch$/i.test(head) && /^[lmnw]/i.test(tail) ? head.slice(-3) : "";
   const memo = new Map();
   // the best split of w into known parts: fewest parts, then without linking letters, then the most even
   function best(w, last) {
@@ -325,6 +363,8 @@ export function splitCompounds(g2p, known) {
           if ((link && !head.endsWith(link)) || SUFFIX.test(tail)) continue;
           const h = link ? head.slice(0, -link.length) : head;
           if (h.length < 4 || !isKnown(h)) continue;
+          const s = link ? "" : takenS(h, tail);
+          if (s && h.length - s.length >= 4 && isKnown(h.slice(0, -s.length)) && best(cap(s + tail), true)) continue;
           const rest = best(cap(tail), true);
           if (!rest) continue;
           const c = {parts: [[h, link], ...rest.parts], links: rest.links + (rank ? 1 : 0), min: Math.min(h.length, rest.min)};
@@ -368,6 +408,7 @@ export function splitCompounds(g2p, known) {
     for (const [k, [part, link]] of parts.entries()) {
       const u = (await word(k ? cap(part) : part, au)).map(([x, s]) => [x, k && s === 1 ? 2 : s]);
       if (link === "r" && u.length && u[u.length - 1][0] === "ə") u[u.length - 1] = ["ɜ", 0];   // Landstraße + r
+      if (link === "s" && u.length && u[u.length - 1][0] === "t") { u[u.length - 1] = ["ts", u[u.length - 1][1]]; out.push(u); continue; }   // Staat + s
       out.push([...u, ...LINK[link]]);
     }
     return out;
