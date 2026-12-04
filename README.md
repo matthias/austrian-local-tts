@@ -27,15 +27,15 @@ listen to.
 
 You will find applications for:
 
-| What | Folder | Docs |
+| Application | Folder | What |
 |---|---|---|
-| `<tts-reader>` web element: custom element, one-tag embed, worker, cache; test pages | [web/](web/) | [web/README.md](web/README.md) |
-| browser extension for Chrome, Firefox and Safari, built from `web/` | [extension/](extension/) | [extension/README.md](extension/README.md) |
-| Swift package `ApptorTTS` for iOS and macOS: library, `apptor-say` CLI, tests, and the SwiftUI demo app | [swift/](swift/) | [swift/README.md](swift/README.md) |
-| landing page with the widget reading itself (`site/web` links to `web/`; GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml)) | [site/](site/) | [site/index.html](site/index.html) |
-| WordPress plugin | its own repository | |
-| `serve.py` (local server); `build_dictionary.py`, `build_anglicisms.py`, `build_leo.py`, `build_english.py` (pronunciation dictionaries) | [scripts/](scripts/) | |
-| recorded speech against flash-voice's German front end (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply | [measure/](measure/) | [measure/README.md](measure/README.md) |
+| **Web pages** | [web/](web/) | `<tts-reader>` custom element, one-tag embed, worker, cache; test pages |
+| **Browser extension** | [extension/](extension/) | extension for Chrome, Firefox and Safari, built from `web/` |
+| **iOS and macOS** | [swift/](swift/) | Swift package `ApptorTTS` (library, `apptor-say` CLI, tests) and the SwiftUI demo app |
+| **WordPress** | its own repository | WordPress plugin |
+| **Landing page** | [site/](site/) | the widget reading itself (`site/web` links to `web/`); GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
+| **Dictionaries, local server** | [scripts/](scripts/) | `serve.py` (local server); `build_dictionary.py`, `build_anglicisms.py`, `build_leo.py`, `build_english.py` (pronunciation dictionaries) |
+| **Measuring** | [measure/](measure/) | recorded speech against flash-voice's German front end (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply |
 
 ## Quick start
 
