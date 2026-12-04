@@ -104,12 +104,24 @@ func spokenOrdinals(_ text: String) -> String {
     })
 }
 
+/// web/apptor.js spokenAmounts: amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR
+/// after the number becomes €, € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots.
+func spokenAmounts(_ text: String) -> String {
+    var text = text.jsReplace("([0-9])\(S)?EUR(?![\\p{L}0-9])", template: "$1 €")
+    text = text.jsReplace("(?<![\\p{L}0-9])(?:€|EUR)\(S)?([0-9]+(?:\\.[0-9]{3})*(?:,[0-9]{1,2})?)(?![0-9,.]?[0-9])", template: "$1 €")
+    text = text.jsReplace("([0-9]),[-–]{1,2}(?=\(S)?(?:€|Euro(?!\\p{L})))", template: "$1")
+    return text.jsReplace("(?<![0-9.,])[0-9]{1,3}(?:\\.[0-9]{3})+(?=(?:,[0-9]{1,2})?\(S)?(?:€|Euro(?!\\p{L})))") { g in
+        g[0]!.replacingOccurrences(of: ".", with: "")
+    }
+}
+
 func spokenDates(_ text: String, austrian: Bool) -> String {
+    var text = spokenAmounts(text)
     func year(_ y: String) -> String {
         let n = Int(y)!
         return n >= 2010 && n <= 2099 ? "zwanzig \(cardinal(n % 100))" : y
     }
-    var text = text.jsReplace("(?<![0-9.,])([0-9]{1,2})\\.\(S)?([0-9]{1,2})\\.(?:\(S)?([0-9]{4})(?![0-9]))?(?![0-9])") { g in
+    text = text.jsReplace("(?<![0-9.,])([0-9]{1,2})\\.\(S)?([0-9]{1,2})\\.(?:\(S)?([0-9]{4})(?![0-9]))?(?![0-9])") { g in
         let d = Int(g[1]!)!, m = Int(g[2]!)!
         guard d >= 1 && d <= 31 && m >= 1 && m <= 12 else { return g[0]! }
         return "\(d). \(austrian && m == 1 ? "Jänner" : MONTHS[m - 1])\(g[3].map { " " + $0 } ?? "")"

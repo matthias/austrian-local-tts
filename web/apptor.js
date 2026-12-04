@@ -122,7 +122,17 @@ function spokenOrdinals(text, ordinal) {
   });
 }
 
+// amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR after the number becomes €,
+// € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots
+export function spokenAmounts(text) {
+  text = text.replace(/(\d)\s?EUR(?![\p{L}\d])/gu, "$1 €");
+  text = text.replace(/(?<![\p{L}\d])(?:€|EUR)\s?(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?![\d,.]?\d)/gu, "$1 €");
+  text = text.replace(/(\d),[-–]{1,2}(?=\s?(?:€|Euro(?!\p{L})))/gu, "$1");
+  return text.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?=(?:,\d{1,2})?\s?(?:€|Euro(?!\p{L})))/gu, (n) => n.replaceAll(".", ""));
+}
+
 export function spokenDates(text, austrian, cardinal, ordinal) {
+  text = spokenAmounts(text);
   const year = (y) => (+y >= 2010 && +y <= 2099 ? `zwanzig ${cardinal(+y % 100)}` : y);
   text = text.replace(/(?<![\d.,])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{4})(?!\d))?(?![\d])/g, (all, d, m, y) =>
     +d >= 1 && +d <= 31 && +m >= 1 && +m <= 12 ? `${+d}. ${austrian && +m === 1 ? "Jänner" : MONTHS[+m - 1]}${y ? " " + y : ""}` : all);
