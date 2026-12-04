@@ -69,7 +69,7 @@ player.play("Eine Melange und einen Topfenstrudel, bitte.")
 
 ## Shared behaviour
 
-The web and Swift versions give the model the same input for the same text (`swift test` checks 67 texts against
+The web and Swift versions give the model the same input for the same text (`swift test` checks 78 texts against
 the web front end run in Node):
 
 - Tempo as shown 0,7–1,6×; "1,0×" is 1.15 for the model (`BASE_SPEED`).
