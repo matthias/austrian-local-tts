@@ -8,40 +8,48 @@ letters-to-phonemes model, front end `apptor-tts.js` and Vocos post-filter), the
 models, and pronunciation dictionaries from German Wiktionary (via kaikki.org), CMUdict and SALB "Leo", an Austrian
 lexicon. In addition we handle special cases for dates (Jänner), ordinals, Roman numerals, amounts in Euro and Cent,
 numbers as said on Ö1 (thousands dots, 12.26 Uhr, results like 6:5, year ranges, 1960er, Ö1, CO2), abbreviations
-letter by letter or as a word ([web/abbreviations-de.json](web/abbreviations-de.json): ORF, SPÖ, ÖBB; NATO, UNO, ZIB),
-compounds split into their words (Kaffeehauskultur), and technical and English terms from the lexicon and CMUdict.
+letter by letter or as a word ([core/data/abbreviations-de.json](core/data/abbreviations-de.json): ORF, SPÖ, ÖBB;
+NATO, UNO, ZIB), compounds split into their words (Kaffeehauskultur), and technical and English terms from the lexicon
+and CMUdict.
 
 The TTS model is based on [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (apptor-tiny-tts-at: 4.5M
 parameters, 24 kHz, voices F2 and M2). To make it sound more "Austrian" it's using the model's accent control, trained
 on Austrian Common Voice recordings (0 is Hochdeutsch, 1 Austrian), apptor's Austrian readings (`austrian-de.json`),
 the Leo dictionary, and Austrian rules such as -ig read as [ik] and a voiceless s. In addition we have a list of word
-fixes in [web/lexicon-at.json](web/lexicon-at.json), and text rules in [web/apptor.js](web/apptor.js)
-(`spokenAmounts`, `spokenNumbers`, `spokenDates`, `spelled`), ported to
-[swift/Sources/ApptorTTS/Text/](swift/Sources/ApptorTTS/Text/) and
-[FrontEnd/G2P.swift](swift/Sources/ApptorTTS/FrontEnd/G2P.swift). `swift test` keeps the web and Swift versions
-identical.
+fixes in [core/data/lexicon-at.json](core/data/lexicon-at.json), and text rules in [core/js/](core/js/)
+(`text.js`: `spokenAmounts`, `spokenNumbers`, `spokenDates`; `g2p.js`: abbreviations, compounds, Austrian readings),
+ported to [apps/swift/Sources/ApptorTTS/Text/](apps/swift/Sources/ApptorTTS/Text/) and
+[FrontEnd/G2P.swift](apps/swift/Sources/ApptorTTS/FrontEnd/G2P.swift). `swift test` checks the Swift version against
+the test texts in [core/tests/](core/tests/).
 
-To refine and find more edge cases use [measure/](measure/): it compares recorded speech against flash-voice's German
-front end with Whisper and a phone recogniser, writes a ranked report, and `listen.py` cuts out each flagged word to
-listen to.
+To refine and find more edge cases use [tools/measure/](tools/measure/): it compares recorded speech against
+flash-voice's German front end with Whisper and a phone recogniser, writes a ranked report, and `listen.py` cuts out
+each flagged word to listen to.
+
+## Layout
+
+| Folder | What |
+|---|---|
+| [core/](core/) | What every application shares and other projects can take over: word fixes and abbreviation lists (`data/`), the text rules and our layer over apptor's front end in JavaScript (`js/`), the test texts with their expected output (`tests/`), the dictionary builders (`dictionaries/`), and `fetch.sh` for the models. See [core/README.md](core/README.md) |
+| [apps/](apps/) | One folder per platform; each wraps `core/` and adds only what its platform needs |
+| [tools/](tools/) | `serve.py` (local server) and `measure/` |
 
 You will find applications for:
 
 | Application | Folder | What |
 |---|---|---|
-| **Web pages** | [web/](web/) | `<tts-reader>` custom element, one-tag embed, worker, cache; test pages |
-| **Browser extension** | [extension/](extension/) | extension for Chrome, Firefox and Safari, built from `web/` |
-| **iOS and macOS** | [swift/](swift/) | Swift package `ApptorTTS` (library, `apptor-say` CLI, tests) and the SwiftUI demo app |
+| **Web pages** | [apps/web/](apps/web/) | `<tts-reader>` custom element, one-tag embed, worker, cache; test pages. `core`, `data`, `models` and `vendor` in it link to `core/` |
+| **Browser extension** | [apps/extension/](apps/extension/) | extension for Chrome, Firefox and Safari, built from `apps/web/` |
+| **iOS and macOS** | [apps/swift/](apps/swift/) | Swift package `ApptorTTS` (library, `apptor-say` CLI, tests) and the SwiftUI demo app |
 | **WordPress** | its own repository | WordPress plugin |
-| **Landing page** | [site/](site/) | the widget reading itself (`site/web` links to `web/`); GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
-| **Dictionaries, local server** | [scripts/](scripts/) | `serve.py` (local server); `build_dictionary.py`, `build_anglicisms.py`, `build_leo.py`, `build_english.py` (pronunciation dictionaries); `build_abbreviations.py` (`web/abbreviations-de.json`); `build_austrian.py` (Austrian readings from Wiktionary, not yet in a release) |
-| **Measuring** | [measure/](measure/) | recorded speech against flash-voice's German front end (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply |
+| **Landing page** | [apps/site/](apps/site/) | the widget reading itself (`apps/site/web` links to `apps/web/`); GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
+| **Measuring** | [tools/measure/](tools/measure/) | recorded speech against flash-voice's German front end (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply |
 
 ## Quick start
 
 ```bash
-./web/build.sh              # ONNX Runtime Web + the voice from Hugging Face -> web/vendor, web/models (gitignored)
-python3 scripts/serve.py    # http://localhost:8765/
+./core/fetch.sh             # ONNX Runtime Web, the voice, dictionaries -> core/vendor, core/models (gitignored)
+python3 tools/serve.py      # http://localhost:8765/
 ```
 
 On a page:
@@ -57,7 +65,7 @@ or with one tag:
 <script src="/tts/tts-reader-embed.js" data-selector="article" defer></script>
 ```
 
-Swift (after `swift/scripts/fetch-onnxruntime.sh` and `swift/scripts/prepare-voice.sh`):
+Swift (after `apps/swift/scripts/fetch-onnxruntime.sh` and `apps/swift/scripts/prepare-voice.sh`):
 
 ```swift
 import ApptorTTS
@@ -69,8 +77,8 @@ player.play("Eine Melange und einen Topfenstrudel, bitte.")
 
 ## Shared behaviour
 
-The web and Swift versions give the model the same input for the same text (`swift test` checks 78 texts against
-the web front end run in Node):
+The web and Swift versions give the model the same input for the same text (`swift test` checks the 78 texts of
+`core/tests/` against the JavaScript front end run in Node):
 
 - Tempo as shown 0,7–1,6×; "1,0×" is 1.15 for the model (`BASE_SPEED`).
 - Default voice male; accent 1, melody 1, pitch 0 for both voices.
@@ -78,12 +86,13 @@ the web front end run in Node):
 - Numbers as said on Ö1: thousands dots (7.500), times with a dot (12.26 Uhr), results (6:5, 2:1-Sieg), year ranges
   (2027-2028), decades (1960er), letters with a number (Ö1, CO2).
 - Same sentence split; 0.35 s between blocks, 0.12 s between sentences.
-- Same word lookups: `web/lexicon-at.json` (technical terms such as iOS, macOS, MB), Austrian readings and Leo,
+- Same word lookups: `core/data/lexicon-at.json` (technical terms such as iOS, macOS, MB), Austrian readings and Leo,
   Wiktionary, apptor's exceptions, then abbreviations letter by letter, each letter a stressed word (ORF, SPÖ, ÖBB,
-  GmbH; `web/abbreviations-de.json` and a rule for the ones it does not list; a word in capitals it does not spell goes
-  to the model as if only its first letter were a capital: NATO, ZIB, WIEN), then English words from CMUdict (any case:
-  WordPress, Dropbox), then the letters-to-phonemes model. By default the widget loads `anglicisms-de`, `leo-at` and
-  `en-cmudict` (3.9 MB, about 0.9 MB compressed); the full Wiktionary dictionary (27.7 MB) only on request.
+  GmbH; `core/data/abbreviations-de.json` and a rule for the ones it does not list; a word in capitals it does not
+  spell goes to the model as if only its first letter were a capital: NATO, ZIB, WIEN), then English words from
+  CMUdict (any case: WordPress, Dropbox), then the letters-to-phonemes model. By default the widget loads
+  `anglicisms-de`, `leo-at` and `en-cmudict` (3.9 MB, about 0.9 MB compressed); the full Wiktionary dictionary
+  (27.7 MB) only on request.
 
 ## Credits
 

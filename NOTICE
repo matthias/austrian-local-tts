@@ -11,21 +11,21 @@ Voice
   its Vocos post-filter, MIT. Built on apptor-tiny-tts and the tiny-voca architecture by n4ze3m
   (https://github.com/n4ze3m/tiny-voca, Apache-2.0); accent trained with Mozilla Common Voice German (CC0); voices
   synthesised with Qwen3-TTS (Apache-2.0); Vocos by Gemelo AI / charactr (https://github.com/gemelo-ai/vocos, MIT).
-- Sentence splitting (web/sentences.js, Swift Normalize.swift) is ported from tiny-voca-de by marselnenaj
+- Sentence splitting (core/js/sentences.js, Swift Normalize.swift) is ported from tiny-voca-de by marselnenaj
   (https://github.com/marselnenaj/tiny-voca-de, Apache-2.0).
 
 Runtime
 - ONNX Runtime and ONNX Runtime Web, Copyright Microsoft Corporation, MIT (https://onnxruntime.ai).
 
-Pronunciation dictionaries (release "dictionaries-1" of this repository, built by scripts/)
+Pronunciation dictionaries (release "dictionaries-1" of this repository, built by core/dictionaries/)
 - anglicisms-de.json, wiktionary-de.json: derived from German Wiktionary (https://de.wiktionary.org) through the
   kaikki.org extract made with wiktextract by Tatu Ylonen. Content by the Wiktionary contributors, CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/). Changed: pronunciations converted to apptor phones and a
   subset selected. These derived files are shared under CC BY-SA 4.0.
-- web/abbreviations-de.json (in this repository, built by scripts/build_abbreviations.py, from flash-voice-fork):
-  which abbreviations are spelled and which are read as a word, from the pronunciations of German Wiktionary
-  (kaikki.org extract) and a hand list. Wiktionary content by the Wiktionary contributors, CC BY-SA 4.0; this file
-  is shared under CC BY-SA 4.0.
+- core/data/abbreviations-de.json (in this repository, built by core/dictionaries/build_abbreviations.py, from
+  flash-voice-fork): which abbreviations are spelled and which are read as a word, from the pronunciations of German
+  Wiktionary (kaikki.org extract) and a hand list. Wiktionary content by the Wiktionary contributors, CC BY-SA 4.0;
+  this file is shared under CC BY-SA 4.0.
 - en-cmudict.json: derived from the CMU Pronouncing Dictionary (https://github.com/cmusphinx/cmudict),
   Copyright (C) 1993-2015 Carnegie Mellon University, BSD-2-Clause (LICENSE-cmudict.txt in the release).
   Changed: ARPAbet converted to apptor phones, words known to German Wiktionary removed.
