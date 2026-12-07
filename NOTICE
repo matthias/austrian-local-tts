@@ -18,10 +18,11 @@ Runtime
 - ONNX Runtime and ONNX Runtime Web, Copyright Microsoft Corporation, MIT (https://onnxruntime.ai).
 
 Pronunciation dictionaries (release "dictionaries-1" of this repository, built by core/dictionaries/)
-- anglicisms-de.json, wiktionary-de.json: derived from German Wiktionary (https://de.wiktionary.org) through the
+- anglicisms-de.json, wiktionary-de.json, wiktionary-frequent-de.json: derived from German Wiktionary (https://de.wiktionary.org) through the
   kaikki.org extract made with wiktextract by Tatu Ylonen. Content by the Wiktionary contributors, CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/). Changed: pronunciations converted to apptor phones and a
-  subset selected. These derived files are shared under CC BY-SA 4.0.
+  subset selected (wiktionary-frequent-de: the most frequent words by wordfreq, https://github.com/rspeer/wordfreq,
+  MIT, data CC BY-SA 4.0). These derived files are shared under CC BY-SA 4.0.
 - core/data/abbreviations-de.json (in this repository, built by core/dictionaries/build_abbreviations.py, from
   flash-voice-fork): which abbreviations are spelled and which are read as a word, from the pronunciations of German
   Wiktionary (kaikki.org extract) and a hand list. Wiktionary content by the Wiktionary contributors, CC BY-SA 4.0;

@@ -147,7 +147,7 @@ function show() {
   reader = new defined["tts-reader"]();
   reader.setAttribute("selector", `[${ROOT}]`);
   reader.setAttribute("controls", "voice speed");           // play/pause, voice and speed from the start
-  reader.setAttribute("dictionary", "models/wiktionary-de.dict models/leo-at.json models/en-cmudict.dict");
+  reader.setAttribute("dictionary", "models/wiktionary-frequent-de.dict models/anglicisms-de.json models/leo-at.json models/en-cmudict.dict");
   // Firefox (seen on macOS, Developer Edition 162): WebGPU is there, but ONNX Runtime's shaders do not compile on it ("Failed to create a WebGPU
   // compute pipeline ... no matching function for call to 'set_output_by_indices'"): WASM.
   if (api.runtime.getURL("").startsWith("moz-extension:")) reader.setAttribute("ep", "wasm");

@@ -64,7 +64,7 @@ public struct VoiceResources: Sendable {
     /// apptor-tiny-tts-at.onnx/.json, apptor-g2p-de.onnx/.json, apptor-vocos-de.int8.onnx, frontend-de.json,
     /// exceptions-de.json, austrian-de.json, lexicon-at.json
     public var directory: URL
-    /// Word tables made by scripts/build-tables.mjs (wiktionary-de.aptb, leo-at.aptb, known.aptb); nil: none.
+    /// Word tables made by scripts/build-tables.mjs (wiktionary-frequent-de.aptb, leo-at.aptb, known.aptb); nil: none.
     public var dictionaries: URL?
     /// Extra pronunciations {word: "phones"}, over lexicon-at.json (as the widget's lexicon attribute).
     public var lexicon: [String: String]

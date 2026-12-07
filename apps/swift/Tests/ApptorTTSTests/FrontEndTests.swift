@@ -106,7 +106,7 @@ final class FrontEndTests: XCTestCase {
 
     func testWordTable() throws {
         let dir = try voiceDirectory()
-        let t = try WordTable(url: dir.appendingPathComponent("wiktionary-de.aptb"))
+        let t = try WordTable(url: dir.appendingPathComponent("wiktionary-frequent-de.aptb"))
         XCTAssertEqual(t.phones("Hallo"), "h a l oːˈ")
         XCTAssertNil(t.phones("Hallox"))
         let known = try WordTable(url: dir.appendingPathComponent("known.aptb"))

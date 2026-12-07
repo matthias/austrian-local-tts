@@ -83,7 +83,7 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
   const g2p = new G2P(ort, await session(g2pBytes, "wasm"), g2pMeta, lookup, austrianTable);
   austrianReadings(g2p);
   if (known.size) splitCompounds(g2p, known);
-  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w]);
+  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w], (w) => Object.hasOwn(lexicon, w));
   const voice = new Voice(ort, await session(ttsBytes, ep), meta, makeFrontEnd(F, g2p));
   if (vocosBytes) { status("Starte apptor-Vocos"); voice.setVocos(await session(vocosBytes, vocosEp)); }
   return new ApptorModel(ort, voice, meta, trimTail, (text, au) => spokenDates(text, au, cardinal, ordinal));

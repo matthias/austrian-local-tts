@@ -14,7 +14,7 @@
 // times BASE_SPEED), base (URL of the folder holding models/ and vendor/; default: this file's
 // folder), ep ("auto" | "webgpu" | "wasm"), highlight ("off": do not mark the sentence being read), lang ("de" | "en"),
 // dictionary (space-separated URLs of {word: "phones"} JSON files, relative to base, read before the letters-to-
-// phonemes model; default DICTIONARIES below, "none" for none; add models/wiktionary-de.json for all of Wiktionary), lexicon (URL of a JSON {word: "phones"} merged over lexicon-at.json, e.g. "m eː l ɑːˈ ŋ ʃ").
+// phonemes model; default DICTIONARIES below, "none" for none; models/wiktionary-de.json in place of models/wiktionary-frequent-de.json for all of Wiktionary), lexicon (URL of a JSON {word: "phones"} merged over lexicon-at.json, e.g. "m eː l ɑːˈ ŋ ʃ").
 // keys ("off": no Tab / Shift+Tab / Esc), click ("off": clicking the text does not jump there).
 // Look: icon ("off": no play/pause symbol), label ("off": no "Vorlesen" text; one of the two always stays), note (the hint and
 // status line under the button: "always" (default; "on" too) | "active" (while active, see below) | "off"; idle it says
@@ -79,8 +79,9 @@ const SKIP = "nav,aside,form,script,style,noscript,template,button,select,textar
 // attributes. Accent above 1 and a lower pitch for F2 both sounded metallic.
 const TUNING = [{accent: 1, melody: 1, pitch: 0}, {accent: 1, melody: 1, pitch: 0}];
 // Pronunciation dictionaries loaded when the page sets no dictionary attribute (3.9 MB, ~0.9 MB gzip; core/fetch.sh):
-// English loanwords from Wiktionary, the Austrian Leo lexicon and English words from CMUdict as the last resort.
-const DICTIONARIES = "models/anglicisms-de.json models/leo-at.json models/en-cmudict.json";
+// Wiktionary's 50,000 most frequent words (core/dictionaries/build_frequent.py), English loanwords from Wiktionary, the
+// Austrian Leo lexicon and English words from CMUdict as the last resort.
+const DICTIONARIES = "models/wiktionary-frequent-de.json models/anglicisms-de.json models/leo-at.json models/en-cmudict.json";
 const SENTENCE_GAP = 0.12;          // seconds between sentences of one block (0.35 between blocks)
 const TEXT = {
   de: {play: "Vorlesen", pause: "Pause", resume: "Weiter", female: "Weibliche Stimme", male: "Männliche Stimme",
