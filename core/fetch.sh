@@ -5,6 +5,8 @@
 #   models/apptor/   apptor-tiny-tts-at v0.2 from Hugging Face (speech model, letters-to-phonemes model, its Vocos,
 #                    front-end tables), pinned to the revision this repo was tested with
 #   vendor/apptor/   apptor-tts.js (its front end and synthesis, Apache-2.0) and its LICENSE
+#   models/silero_vad.onnx  Silero VAD v5.1.2 (MIT, snakers4/silero-vad): voice activity for the voice chat
+#                    (core/src/voice-chat/vad.ts), with its LICENSE as models/LICENSE-silero-vad.txt
 #   models/*.json    pronunciation dictionaries from this repo's release "dictionaries-1" (built by core/dictionaries/; licences
 #                    in the release notes and NOTICE): anglicisms-de, en-cmudict, leo-at (loaded by default, 3.9 MB),
 #                    wiktionary-de (27.7 MB, only with the dictionary attribute)
@@ -28,5 +30,8 @@ curl -sfL -o vendor/apptor/LICENSE $HF/LICENSE
 DICT=https://github.com/matthias/austrian-local-tts/releases/download/dictionaries-1
 for f in anglicisms-de.json en-cmudict.json leo-at.json wiktionary-de.json; do curl -sfL -o models/$f $DICT/$f; done
 curl -sfL -o models/LICENSE-cmudict.txt $DICT/LICENSE-cmudict.txt
+SILERO=https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2
+curl -sfL -o models/silero_vad.onnx $SILERO/src/silero_vad/data/silero_vad.onnx
+curl -sfL -o models/LICENSE-silero-vad.txt $SILERO/LICENSE
 python3 manifest.py
 du -sh models vendor

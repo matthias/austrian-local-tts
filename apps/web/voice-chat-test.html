@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: &lt;voice-chat&gt;</title>
+<script type="module" src="voice-chat.js"></script>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; background: #fafaf7;
+    --panel: #fff; --line: #0000001a; --muted: #777; --accent: #0a62c9; }
+  @media (prefers-color-scheme: dark) { body { color: #ddd; background: #161616; --panel: #1f1f21; --line: #ffffff1f; --muted: #999; --accent: #4ea1ff; } }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 16px; color: var(--muted); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .panel h3 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  label { display: block; margin: 6px 0; }
+  input[type=text], input[type=url] { width: 100%; box-sizing: border-box; padding: 5px 8px; font: 13px ui-monospace, monospace;
+    border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+  button { font: inherit; font-size: 13px; color: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--panel); cursor: pointer; margin: 3px 3px 3px 0; }
+  button:hover { border-color: var(--accent); }
+  button.main { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  small { color: var(--muted); display: block; }
+  #log { font: 12px/1.45 ui-monospace, monospace; max-height: 360px; overflow: auto; white-space: pre-wrap; margin: 0; }
+  #log .ear { color: #8a5a00; } #log .user { color: var(--accent); } #log .err { color: #c62828; }
+  @media (prefers-color-scheme: dark) { #log .ear { color: #e0b050; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>&lt;voice-chat&gt;</h1>
+    <p class="lead">Ein Gespräch mit Unterbrechen: Sprachaktivität (Silero VAD), Sprecherwechsel und Ins-Wort-Fallen laufen im Browser,
+      die Stimme ist apptor-tiny-tts-at. Ohne Mikrofon spielt ein Testsprecher die Rolle des Menschen.</p>
+    <voice-chat id="vc" voice="male"></voice-chat>
+    <div class="panel" style="margin-top: 14px">
+      <h3>Ablauf</h3>
+      <pre id="log"></pre>
+    </div>
+  </section>
+  <aside>
+    <div class="panel" id="dlg">
+      <h3>Dialog</h3>
+      <label><input type="radio" name="dlg" value="demo" checked> Demo-Dialog (vorbereitete Antworten, kein LLM)</label>
+      <label><input type="radio" name="dlg" value="llm"> OpenAI-kompatibel (Ollama, LM Studio …)</label>
+      <label>URL <input type="url" id="llm" value="http://localhost:11434/v1"></label>
+      <label>Modell <input type="text" id="model" list="models" placeholder="z. B. ein Modell aus /v1/models"></label>
+      <label><input type="checkbox" id="nothink" checked> ohne Nachdenken (<code>reasoning_effort: none</code>)</label>
+      <datalist id="models"></datalist>
+      <button id="list">Modelle holen</button>
+    </div>
+    <div class="panel" id="inp">
+      <h3>Eingabe</h3>
+      <label><input type="radio" name="inp" value="sim" checked> Testsprecher (ohne Mikrofon)</label>
+      <label><input type="radio" name="inp" value="mic"> Mikrofon</label>
+      <label>Spracherkennung (OpenAI-kompatibel, für das Mikrofon)
+        <input type="url" id="asr" placeholder="z. B. http://localhost:8090/v1"></label>
+      <button class="main" id="go">Gespräch beginnen</button>
+      <small>Das Starten lädt die Stimme (beim ersten Mal ~100 MB in den Cache).</small>
+    </div>
+    <div class="panel" id="sim">
+      <h3>Testsprecher</h3>
+      <small>Spricht mit der Frauenstimme in den Eingang des Gesprächs; die Spracherkennung kennt den Satz (ein Testgerüst).</small>
+      <div id="lines"></div>
+      <button class="main" id="play" disabled>Ablauf abspielen</button>
+      <small>Frage → „Mhm.“ während der Antwort (weiter) → Unterbrechung → Dank.</small>
+    </div>
+  </aside>
+</main>
+<script type="module">
+import { PlayerOut } from "./voice-chat.js";
+await customElements.whenDefined("voice-chat");
+const $ = (id) => document.getElementById(id);
+const vc = $("vc"), logEl = $("log");
+const t0 = performance.now();
+const log = (text, cls = "") => {
+  const line = document.createElement("span");
+  line.className = cls;
+  line.textContent = `${((performance.now() - t0) / 1000).toFixed(2).padStart(7)} s  ${text}\n`;
+  logEl.append(line); logEl.scrollTop = logEl.scrollHeight;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.vcLog = logEl;   // for automated checks
+
+// ---------------------------------------------------------------- the demo dialogue: a stand-in for an LLM
+const REPLIES = [
+  [/wien|sonntag|unternehmen|ausflug/i, "Für einen Sonntag in Wien würde ich mit einem Spaziergang im Prater oder im Augarten beginnen. " +
+    "Danach passt ein Museum, viele haben auch am Sonntag offen, etwa das Kunsthistorische Museum. " +
+    "Am Nachmittag setzt man sich in ein Kaffeehaus, bestellt eine Melange und ein Stück Apfelstrudel und liest in Ruhe die Zeitung. " +
+    "Und wer am Abend noch Kraft hat, geht auf einen Spritzer zum Heurigen nach Grinzing."],
+  [/wetter|regen|morgen/i, "Das Wetter kann ich in diesem Demo nicht nachschauen, dafür bräuchte ich ein echtes Sprachmodell mit Wetterdaten. " +
+    "Aber ein Regenschirm im Rucksack schadet in Wien selten."],
+  [/danke|passt|tschüss|baba/i, "Gern geschehen! Einen schönen Tag noch, und baba!"],
+];
+const demoDialogue = {
+  async* reply(history, {signal}) {
+    const text = history.at(-1).content;
+    const answer = REPLIES.find(([re]) => re.test(text))?.[1] ??
+      `Du hast gesagt: „${text}“. In diesem Demo antworte ich mit vorbereiteten Sätzen; mit einem Sprachmodell, etwa über Ollama, wird daraus ein Gespräch.`;
+    await sleep(350);   // "time to first token"
+    for (const token of answer.match(/\S+\s*/g)) {
+      if (signal.aborted) throw new DOMException("aborted", "AbortError");
+      yield token;
+      await sleep(25);
+    }
+  },
+};
+
+// ---------------------------------------------------------------- the test speaker: TTS into the chat's input
+const LINES = [
+  "Grüß Gott! Was kann man an einem Sonntag in Wien unternehmen?",
+  "Mhm.",
+  "Moment, warte kurz. Wie wird das Wetter morgen?",
+  "Danke, das passt.",
+];
+const sim = {
+  audio: new Map(),     // line -> {a16: Float32Array, a24: Float32Array}
+  current: null,        // {text, a16, pos}
+  last: null,
+  out: new PlayerOut(),
+  timer: 0,
+  async prepare() {
+    for (const text of LINES) {
+      const parts = [];
+      for await (const a of vc.speaker.speakWith(text, {voice: 0, speed: 1, accent: 1})) parts.push(a);
+      const a24 = new Float32Array(parts.reduce((n, p) => n + p.length + 2400, 0));
+      let o = 0;
+      for (const p of parts) { a24.set(p, o); o += p.length + 2400; }
+      const a16 = new Float32Array(Math.floor(a24.length * 2 / 3));   // 24 kHz -> 16 kHz, linear
+      for (let i = 0; i < a16.length; i++) { const x = i * 1.5, k = Math.floor(x), f = x - k; a16[i] = a24[k] * (1 - f) + (a24[k + 1] ?? 0) * f; }
+      this.audio.set(text, {a16, a24});
+    }
+  },
+  // the "microphone": 32 ms frames at real time, the line being said or a quiet room
+  run() {
+    const start = performance.now();
+    let sent = 0;
+    this.timer = setInterval(() => {
+      const due = Math.floor((performance.now() - start) / 32);
+      for (; sent < due; sent++) {
+        const frame = new Float32Array(512);
+        for (let i = 0; i < 512; i++) frame[i] = (Math.random() - 0.5) * 2e-4;
+        if (this.current) {
+          const c = this.current;
+          frame.set(c.a16.subarray(c.pos, c.pos + 512));
+          c.pos += 512;
+          if (c.pos >= c.a16.length) this.current = null;
+        }
+        vc.hear(frame);
+      }
+    }, 16);
+  },
+  say(text) {
+    const a = this.audio.get(text);
+    log(`Testsprecher: „${text}“`, "user");
+    this.current = this.last = {text, a16: a.a16, pos: 0};
+    this.out.play(a.a24, 24000);   // to hear it too
+  },
+  // the recognizer knows the line; it gets the part of it the audio covers (0.4 s pre-roll left out)
+  recognizer: {
+    async transcribe(audio, {fast}) {
+      await sleep(fast ? 60 : 120);
+      const u = sim.last;
+      if (!u) return {text: ""};
+      const covered = Math.min(1, (audio.length - 0.4 * 16000) / u.a16.length);
+      const words = u.text.split(" ");
+      const n = covered > 0.85 ? words.length : Math.max(0, Math.round(words.length * covered));
+      return {text: words.slice(0, n).join(" ")};
+    },
+  },
+};
+
+for (const text of LINES) {
+  const b = document.createElement("button");
+  b.textContent = text; b.disabled = true; b.dataset.line = text;
+  b.onclick = () => sim.say(text);
+  $("lines").append(b);
+}
+
+// ---------------------------------------------------------------- events of the chat in the log
+const until = (pred, ms = 30000) => new Promise((resolve, reject) => {
+  const started = performance.now();
+  const check = () => pred() ? resolve() : performance.now() - started > ms ? reject(new Error("timeout")) : setTimeout(check, 50);
+  check();
+});
+vc.addEventListener("voice-chat-state", (e) => log(`Zustand: ${e.detail.state}`));
+vc.addEventListener("voice-chat-duck", (e) => log(e.detail.on ? "Ohr: Stimme beim Sprechen → leiser" : "Ohr: weiter (volle Lautstärke)", "ear"));
+vc.addEventListener("voice-chat-user", (e) => log(`Mensch fertig: „${e.detail.text}“`, "user"));
+vc.addEventListener("voice-chat-piece", (e) => log(`spricht: „${e.detail.text}“`));
+vc.addEventListener("voice-chat-answer", (e) => log(e.detail.interrupted ? `unterbrochen nach: „${e.detail.heard}“` : "Antwort fertig", e.detail.interrupted ? "ear" : ""));
+vc.addEventListener("voice-chat-error", (e) => log(`Fehler: ${e.detail.message}`, "err"));
+const ear = (m) => m.startsWith("[ear]") && log(m, "ear");
+const debug = console.debug;
+console.debug = (...a) => { if (typeof a[0] === "string") ear(a[0]); debug(...a); };
+
+// ---------------------------------------------------------------- start
+$("list").onclick = async () => {
+  try {
+    const j = await (await fetch($("llm").value.replace(/\/$/, "") + "/models")).json();
+    $("models").replaceChildren(...j.data.map((m) => Object.assign(document.createElement("option"), {value: m.id})));
+    if (!$("model").value && j.data[0]) $("model").value = j.data[0].id;
+    log(`${j.data.length} Modelle`);
+  } catch (e) { log(`Modelle: ${e.message}`, "err"); }
+};
+$("go").onclick = async () => {
+  $("go").disabled = true;
+  const mode = document.querySelector("input[name=inp]:checked").value;
+  if (document.querySelector("input[name=dlg]:checked").value === "demo") vc.dialogue = demoDialogue;
+  else {
+    vc.setAttribute("llm", $("llm").value); vc.setAttribute("model", $("model").value);
+    if ($("nothink").checked) vc.setAttribute("llm-extra", JSON.stringify({reasoning_effort: "none"}));
+  }
+  if (mode === "sim") vc.recognizer = sim.recognizer;
+  else if ($("asr").value) vc.setAttribute("asr", $("asr").value);
+  try {
+    log("lädt …");
+    await sim.out.unlock();
+    await vc.start({mic: mode === "mic"});
+    log(`bereit (VAD: ${vc.vad.constructor.name})`);
+    if (mode === "sim") {
+      await sim.prepare();
+      sim.run();
+      for (const b of document.querySelectorAll("#lines button, #play")) b.disabled = false;
+      log("Testsprecher bereit");
+    }
+  } catch (e) { log(`Start: ${e.message}`, "err"); $("go").disabled = false; }
+};
+$("play").onclick = async () => {
+  $("play").disabled = true;
+  try {
+    const chat = vc.chat;
+    await until(() => chat.state === "listening");
+    sim.say(LINES[0]);
+    await until(() => chat.state === "speaking");
+    await sleep(2500);
+    sim.say(LINES[1]);          // a backchannel: it goes on
+    await sleep(3500);
+    sim.say(LINES[2]);          // an interruption: it stops, listens on, answers the new question
+    await until(() => chat.history.at(-1)?.role === "assistant" && chat.state === "listening" && chat.history.length >= 4, 60000);
+    sim.say(LINES[3]);
+    await until(() => chat.history.length >= 6 && chat.state === "listening", 60000);
+    log("Ablauf fertig");
+    window.vcHistory = chat.history;
+  } catch (e) { log(`Ablauf: ${e.message}`, "err"); }
+  $("play").disabled = false;
+};
+</script>
+</body>
+</html>

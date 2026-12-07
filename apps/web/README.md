@@ -83,6 +83,28 @@ python3 tools/serve.py          # http://localhost:8765/ (landing page), /web/wi
 | `embed-test.html` → `../embed-test.html` | the one-tag embed |
 
 
+## Voice chat: `voice-chat.js`
+
+`<voice-chat>` is a spoken conversation with interruptions, built on `core/src/voice-chat/` (design and what it takes
+from flash-voice: [core/voice-chat.md](../../core/voice-chat.md)). Voice activity (Silero VAD on the main thread,
+`models/silero_vad.onnx`), end of turn, barge-in and the voice (its own `tts-worker.js`) run in the browser; the page
+brings the LLM and the speech recognition:
+
+```html
+<script type="module" src="/tts/voice-chat.js"></script>
+<voice-chat llm="http://localhost:11434/v1" model="..." llm-extra='{"reasoning_effort":"none"}'
+  asr="http://localhost:8090/v1"></voice-chat>
+```
+
+`llm` / `model`: any OpenAI-compatible `/chat/completions` stream; `asr`: any OpenAI-compatible `/audio/transcriptions`
+(flash-voice lite, whisper.cpp). A host with its own backends sets the properties `dialogue` (`reply(history, {signal})`
+→ text deltas) and `recognizer` (`transcribe(audio16k)` → `{text}`) before `start()`. Without `asr` or `recognizer` only
+typing works. Further attributes: `system`, `voice` (`male` | `female`), `accent`, `speed`, `barge` (`off`), `vad`
+(`silero` | `energy`), `base`, `ep`. Events `voice-chat-state`, `-user`, `-partial`, `-delta`, `-piece`, `-answer`,
+`-duck`, `-error`. `voice-chat-test.html` runs a conversation with the demo dialogue or an LLM, and a test speaker
+(TTS into the chat's input, with a recognizer that knows the line) that asks, says "Mhm." while the answer plays and
+interrupts it.
+
 ## One-tag embed: `tts-reader-embed.js`
 
 For pages that cannot add a module or an element (CMS templates, the browser extension, a later WordPress plugin):

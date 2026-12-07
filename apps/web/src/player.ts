@@ -9,6 +9,8 @@ export class Player {
   sources: Set<AudioBufferSourceNode>;
   timers: Set<{time: number; fn: () => void}>;
   poll: ReturnType<typeof setInterval> | null = null;
+  /** all pieces go through it: duck() turns them down */
+  out: GainNode | null = null;
 
   constructor(sampleRate: number) {
     this.sampleRate = sampleRate;
@@ -20,7 +22,11 @@ export class Player {
 
   /** Call from a click handler: browsers only start audio after a user gesture. */
   unlock(): Promise<void> {
-    if (!this.ctx) this.ctx = new AudioContext({sampleRate: this.sampleRate});
+    if (!this.ctx) {
+      this.ctx = new AudioContext({sampleRate: this.sampleRate});
+      this.out = this.ctx.createGain();
+      this.out.connect(this.ctx.destination);
+    }
     return this.ctx.resume();
   }
 
@@ -32,7 +38,7 @@ export class Player {
     buffer.copyToChannel(audio as Float32Array<ArrayBuffer>, 0);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(ctx.destination);
+    source.connect(this.out!);
     const start = Math.max(ctx.currentTime + 0.02, this.next + gap);
     source.start(start);
     this.next = start + buffer.duration;
@@ -53,6 +59,13 @@ export class Player {
   }
 
   get playing(): boolean { return !!this.ctx && this.next > this.ctx.currentTime; }
+
+  /** Quieter (level 0..1) or back to full, within ~0.1 s (voice chat: while the person may be interrupting). */
+  duck(level = 0.25): void {
+    if (!this.ctx || !this.out) return;
+    this.out.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.out.gain.setTargetAtTime(level, this.ctx.currentTime, 0.04);
+  }
 
   pause() { return this.ctx?.suspend(); }
   resume() { return this.ctx?.resume(); }
