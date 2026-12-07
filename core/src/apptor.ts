@@ -23,11 +23,12 @@ export type Dictionary = Record<string, string | boolean>;
 
 export interface LoadOptions {
   ort: Ort;
-  /** where models/, vendor/ and data/ are */
+  /** where models/ and vendor/ are (apptor-tts.js is imported from here) */
   base: string | URL;
   /** path relative to base -> bytes (the widget reads them through its cache); label: a status line */
   download: (path: string, label: string) => Promise<Uint8Array | ArrayBuffer>;
-  /** path relative to base -> parsed JSON */
+  /** path -> parsed JSON: models/... relative to base; data/... (this repository's core/data) where the caller keeps it
+   *  (the widget: next to its scripts) */
   json: (path: string) => Promise<unknown>;
   status: (text: string) => void;
   ep: Backend;

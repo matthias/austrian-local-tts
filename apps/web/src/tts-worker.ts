@@ -7,6 +7,7 @@ import { loadApptor, type ApptorModel, type Backend, type Dictionary, type Lexic
 import type { LoadInfo, LoadRequest, SpeakRequest, SpeakTotals, WorkerMessage, WorkerRequest } from "./messages.ts";
 import { CACHE, ORT_WASM } from "./tts-cache.ts";
 
+const HERE = new URL("./", import.meta.url); // data/ (lexicon, abbreviations) ships with the scripts, next to this file
 let BASE = new URL("./", import.meta.url);   // where models/ and vendor/ are; load({base}) can move it
 let ort: Ort, info: LoadInfo, apptor: ApptorModel | null = null;
 const cancelled = new Set<string>();
@@ -89,7 +90,7 @@ async function loadApptorModel({t0, sizes, gpu, ttsEp, postEp, withVocos, lexico
     dictionaries: Promise.all((dictionary || "").split(/\s+/).filter(Boolean).map(async (path) =>
       JSON.parse(new TextDecoder().decode(await download(path, "Lade Wörterbuch", sizes))) as Dictionary)),
     download: (path, label) => download(path, label, sizes),
-    json: async (path) => (await get(new URL(path, BASE))).json()});
+    json: async (path) => (await get(new URL(path, path.startsWith("data/") ? HERE : BASE))).json()});
   const tSessions = performance.now();
   status("Aufwärmen");
   await apptor.speak("Hallo.", {onPiece: () => {}});

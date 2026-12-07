@@ -19,7 +19,7 @@ Build it (`npm run build`, see Build below) and copy `apps/web/dist/` to the ser
 | `vocos` | on | `off` leaves out the Vocos post-filter (the voice sounds buzzy without it) |
 | `voice` | `male` | `male` or `female` at the first visit |
 | `speed` | `1` | first visit only (afterwards the visitor's own choice, saved in the browser, wins): tempo as shown, 0.7–1.6 (steps of 0.1), at the first visit. The model's speed input is this times `BASE_SPEED` (1.15, exported by tts-reader.js): the model's own 1.0 sounds slow, so "1,0×" is 1.15 for the model and the range is 0.8–1.84 (both apptor voices render cleanly up to 2.0). A saved speed keeps its shown value |
-| `base` | the folder of `tts-reader.js` | URL of the folder that holds `models/` and `vendor/` (e.g. a WordPress uploads folder) |
+| `base` | the folder of `tts-reader.js` | URL of the folder that holds `models/` and `vendor/` (e.g. a WordPress uploads folder); `data/` (lexicon, abbreviations) is always read next to `tts-reader.js` and `tts-worker.js` |
 | `ep` | `auto` | `webgpu`, `wasm` or `auto` (WebGPU if there is an adapter) |
 | `highlight` | on | `off`: do not mark the sentence being read (CSS Custom Highlight API, the page's DOM is not changed) |
 | `lang` | the page's `lang` | `en` for English labels |
