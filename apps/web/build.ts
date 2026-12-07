@@ -3,7 +3,7 @@
 //   tts-worker.js        its worker (ES module; with core/src/apptor.ts, text.ts, g2p.ts and tts-cache in it)
 //   tts-reader-embed.js  the one-tag embed (classic script)
 //   voice-chat.js        the <voice-chat> element (ES module; core/src/voice-chat, the microphone, the player; it starts
-//                        tts-worker.js for its voice)
+//                        tts-worker.js for its voice and decider-worker.js for flash-turn)
 //   data, models, vendor links into core/ (models and vendor: core/fetch.sh); the test pages, linked
 // apptor-tts.js and ONNX Runtime Web stay files of their own: they are imported by URL at run time.
 //
@@ -24,7 +24,7 @@ for (const page of ["widget-test.html", "embed-test.html", "voice-chat-test.html
 
 const common: esbuild.BuildOptions = {bundle: true, target: "es2022", outdir: dist.pathname, logLevel: "info", charset: "utf8"};
 const contexts = await Promise.all([
-  esbuild.context({...common, entryPoints: [src("tts-reader.ts"), src("tts-worker.ts"), src("voice-chat.ts")], format: "esm"}),
+  esbuild.context({...common, entryPoints: [src("tts-reader.ts"), src("tts-worker.ts"), src("voice-chat.ts"), src("decider-worker.ts")], format: "esm"}),
   esbuild.context({...common, entryPoints: [src("tts-reader-embed.ts")], format: "iife"}),
 ]);
 if (watch) await Promise.all(contexts.map((c) => c.watch()));

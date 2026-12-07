@@ -10,20 +10,21 @@
 // /audio/transcriptions), llm-extra (JSON merged into every LLM request, e.g. {"reasoning_effort": "none"} so a
 // thinking model answers at once), system (the system prompt), voice (male | female), accent (0..1), speed (tempo, 1 normal),
 // barge (off: no interrupting by voice), vad (silero | energy), decider (flash-turn, the default: models/flash-turn/,
-// 73 MB, ends a finished turn at the first pause; off: pauses and word rules only), base (folder with models/, vendor/, data/; default the
+// 73 MB, in its own worker, decider-worker.js; ends a finished turn at the first pause; off: pauses and word rules only), base (folder with models/, vendor/, data/; default the
 // folder of this file), ep (webgpu | wasm | auto).
 // Properties: dialogue, recognizer, decider (set before start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
 // Methods: start({mic}) (from a click), stop(), send(text), interrupt(), hear(frame16k) (other audio than the mic).
 // Events: voice-chat-state, -user, -partial, -delta, -piece, -answer, -duck, -error (detail: as VoiceChatEvents).
-import { EnergyVad, FlashTurn, LocalEar, SileroVad, VoiceChat, httpRecognizer, openAIDialogue, type TokenizerJson,
+import { EnergyVad, LocalEar, SileroVad, VoiceChat, httpRecognizer, openAIDialogue,
   type ChatState, type Decider, type Dialogue, type Recognizer, type Vad, type VoiceChatEvents } from "../../../core/src/voice-chat/index.ts";
 import type { Ort } from "../../../core/src/apptor.ts";
 import { Microphone } from "./mic.ts";
 import { PlayerOut, WorkerSpeaker } from "./tts-speaker.ts";
-import { CACHE } from "./tts-cache.ts";
+import { cachedFile } from "./tts-cache.ts";
+import { WorkerDecider } from "./worker-decider.ts";
 
 export * from "../../../core/src/voice-chat/index.ts";
-export { Microphone, PlayerOut, WorkerSpeaker };
+export { Microphone, PlayerOut, WorkerDecider, WorkerSpeaker };
 
 const HERE = new URL("./", import.meta.url);
 const OFF = /^(off|false|0|no)$/i;
@@ -130,7 +131,7 @@ export class VoiceChatElement extends HTMLElement {
   private fail(message: string) { this.show(this.chat?.state ?? "off", message, true); }
 
   private ortModule: Promise<Ort> | null = null;
-  /** ONNX Runtime on the main thread, for Silero and flash-turn (the voice has its own in the worker). */
+  /** ONNX Runtime on the main thread, for Silero (the voice and flash-turn have their own in their workers). */
   private ort(): Promise<Ort> {
     return this.ortModule ??= (async () => {
       const ort = await import(new URL("vendor/ort.wasm.min.mjs", this.base).href) as Ort;
@@ -142,25 +143,16 @@ export class VoiceChatElement extends HTMLElement {
   }
 
   /** A file under base, through the voice's cache (a second visit needs no network). */
-  private async file(path: string): Promise<ArrayBuffer> {
-    const url = new URL(path, this.base).href;
-    const store = await caches.open(CACHE).catch(() => null);
-    const hit = await store?.match(url);
-    if (hit) return hit.arrayBuffer();
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-    const bytes = await response.arrayBuffer();
-    store?.put(url, new Response(bytes.slice(0))).catch(() => {});
-    return bytes;
-  }
+  private file(path: string): Promise<ArrayBuffer> { return cachedFile(new URL(path, this.base).href); }
 
   private async loadDecider(): Promise<Decider | null> {
     if (this.decider || OFF.test(this.getAttribute("decider") || "")) return this.decider;
+    const decider = new WorkerDecider(new URL("decider-worker.js", HERE));
     try {
-      const [ort, model, tokenizer] = await Promise.all([this.ort(), this.file("models/flash-turn/flash-turn.onnx"),
-        this.file("models/flash-turn/tokenizer.json").then((b) => JSON.parse(new TextDecoder().decode(b)) as TokenizerJson)]);
-      return await FlashTurn.load(ort, model, tokenizer);
+      await decider.load(this.base);
+      return decider;
     } catch (e) {
+      decider.terminate();
       console.warn("voice-chat: flash-turn not loaded, pauses and word rules instead:", e);
       return null;
     }

@@ -210,6 +210,9 @@ vc.addEventListener("voice-chat-piece", (e) => log(`spricht: „${e.detail.text}
 vc.addEventListener("voice-chat-answer", (e) => log(e.detail.interrupted ? `unterbrochen nach: „${e.detail.heard}“` : "Antwort fertig", e.detail.interrupted ? "ear" : ""));
 vc.addEventListener("voice-chat-error", (e) => log(`Fehler: ${e.detail.message}`, "err"));
 const ear = (m) => m.startsWith("[ear]") && log(m, "ear");
+// main-thread blocks over 50 ms (Chromium): what the page, the microphone and the voice activity check had to wait for
+const longTasks = [];
+try { new PerformanceObserver((l) => longTasks.push(...l.getEntries().map((e) => e.duration))).observe({type: "longtask"}); } catch {}
 const debug = console.debug;
 console.debug = (...a) => { if (typeof a[0] === "string") ear(a[0]); debug(...a); };
 
@@ -248,6 +251,7 @@ $("go").onclick = async () => {
 };
 $("play").onclick = async () => {
   $("play").disabled = true;
+  longTasks.length = 0;
   try {
     const chat = vc.chat;
     await until(() => chat.state === "listening");
@@ -262,7 +266,8 @@ $("play").onclick = async () => {
     await until(() => chat.history.length >= 6 && chat.state === "listening", 60000);
     sim.say(LINES[4]);
     await until(() => chat.history.length >= 8 && chat.state === "listening", 60000);
-    log("Ablauf fertig");
+    log(`Ablauf fertig; Hauptthread blockiert: ${longTasks.length}× über 50 ms` +
+      (longTasks.length ? `, längstens ${Math.max(...longTasks).toFixed(0)} ms` : ""));
     window.vcHistory = chat.history;
   } catch (e) { log(`Ablauf: ${e.message}`, "err"); }
   $("play").disabled = false;

@@ -88,7 +88,7 @@ python3 tools/serve.py          # http://localhost:8765/ (landing page), /web/wi
 `<voice-chat>` is a spoken conversation with interruptions, built on `core/src/voice-chat/` (design and what it takes
 from flash-voice: [core/voice-chat.md](../../core/voice-chat.md)). Voice activity (Silero VAD on the main thread,
 `models/silero_vad.onnx`), end of turn and barge-in with flash-turn as the decider (`models/flash-turn/`, 73 MB, through
-the voice's cache; `decider="off"` leaves it out: then 1.1 s of silence ends a turn), and the voice (its own
+the voice's cache, in its own worker `decider-worker.js`; `decider="off"` leaves it out: then 1.1 s of silence ends a turn), and the voice (its own
 `tts-worker.js`) run in the browser; the page brings the LLM and the speech recognition:
 
 ```html

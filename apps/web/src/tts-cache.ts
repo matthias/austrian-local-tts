@@ -127,3 +127,16 @@ export async function clearCache(): Promise<void> {
   if (!globalThis.caches) return;
   for (const k of await caches.keys()) if (k.startsWith("tts-reader-") || k.startsWith("tiny-voca-de-web-")) await caches.delete(k);
 }
+
+/** A file (absolute URL) through the cache: from there if it is in, else downloaded and put in. For the voice chat's
+ *  smaller models (Silero, flash-turn), which load without the download bar. */
+export async function cachedFile(url: string): Promise<ArrayBuffer> {
+  const store = await globalThis.caches?.open(CACHE).catch(() => null);
+  const hit = await store?.match(url);
+  if (hit) return hit.arrayBuffer();
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  store?.put(url, new Response(bytes.slice(0))).catch(() => {});
+  return bytes;
+}
