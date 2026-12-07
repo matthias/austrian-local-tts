@@ -91,9 +91,12 @@ The interfaces a host fills in:
 | `Ear` | `push(frame)`, `setMode`, `said`, events | `LocalEar`, `RemoteEar` (the transport seam) |
 
 `apps/web/src/voice-chat.ts` wraps it as `<voice-chat>`: microphone (`mic.ts`, AudioWorklet to 16 kHz), the TTS worker
-as `Speaker`, `Player` as `AudioOut`, Silero on the main thread, flash-turn in a worker of its own (`decider-worker.ts`,
-`WorkerDecider`; ONNX Runtime WASM, one thread each). In the demo's run, flash-turn on the main thread blocked the page
-5 times for more than 50 ms (up to 199 ms); in the worker not once, with the same decisions and times. Demo:
+as `Speaker`, `Player` as `AudioOut`, Silero and flash-turn in a worker of their own (`ear-worker.ts`, one ONNX Runtime
+WASM, one thread; `WorkerVad` and `WorkerDecider` in `ear-worker-client.ts`), so the main thread loads no ONNX Runtime.
+The ear's state machine stays on the main thread. In the demo's run, flash-turn on the main thread blocked the page
+5 times for more than 50 ms (up to 199 ms); in the worker not once, with the same decisions and times. A Silero frame
+takes 0.4 ms there and back (median; 1.0 ms p95) against 32 ms of audio per frame; a frame that comes while flash-turn
+answers waits for it. Demo:
 `apps/web/voice-chat-test.html`.
 
 With flash-turn the demo's questions end after 0.46–0.56 s of silence (without: ~1 s), and a sentence with a 1.4 s

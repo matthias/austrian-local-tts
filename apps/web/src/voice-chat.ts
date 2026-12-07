@@ -9,22 +9,21 @@
 // Attributes: llm, model (an OpenAI-compatible /chat/completions stream), asr, asr-model (an OpenAI-compatible
 // /audio/transcriptions), llm-extra (JSON merged into every LLM request, e.g. {"reasoning_effort": "none"} so a
 // thinking model answers at once), system (the system prompt), voice (male | female), accent (0..1), speed (tempo, 1 normal),
-// barge (off: no interrupting by voice), vad (silero | energy), decider (flash-turn, the default: models/flash-turn/,
-// 73 MB, in its own worker, decider-worker.js; ends a finished turn at the first pause; off: pauses and word rules only), base (folder with models/, vendor/, data/; default the
+// barge (off: no interrupting by voice), vad (silero, the default, models/silero_vad.onnx | energy: a level detector on
+// the main thread), decider (flash-turn, the default: models/flash-turn/, 73 MB, ends a finished turn at the first pause;
+// off: pauses and word rules only); Silero and flash-turn run in ear-worker.js, base (folder with models/, vendor/, data/; default the
 // folder of this file), ep (webgpu | wasm | auto).
-// Properties: dialogue, recognizer, decider (set before start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
+// Properties: dialogue, recognizer, decider, vad (set before start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
 // Methods: start({mic}) (from a click), stop(), send(text), interrupt(), hear(frame16k) (other audio than the mic).
 // Events: voice-chat-state, -user, -partial, -delta, -piece, -answer, -duck, -error (detail: as VoiceChatEvents).
-import { EnergyVad, LocalEar, SileroVad, VoiceChat, httpRecognizer, openAIDialogue,
+import { EnergyVad, LocalEar, VoiceChat, httpRecognizer, openAIDialogue,
   type ChatState, type Decider, type Dialogue, type Recognizer, type Vad, type VoiceChatEvents } from "../../../core/src/voice-chat/index.ts";
-import type { Ort } from "../../../core/src/apptor.ts";
 import { Microphone } from "./mic.ts";
 import { PlayerOut, WorkerSpeaker } from "./tts-speaker.ts";
-import { cachedFile } from "./tts-cache.ts";
-import { WorkerDecider } from "./worker-decider.ts";
+import { EarWorker, WorkerDecider, WorkerVad } from "./ear-worker-client.ts";
 
 export * from "../../../core/src/voice-chat/index.ts";
-export { Microphone, PlayerOut, WorkerDecider, WorkerSpeaker };
+export { EarWorker, Microphone, PlayerOut, WorkerDecider, WorkerSpeaker, WorkerVad };
 
 const HERE = new URL("./", import.meta.url);
 const OFF = /^(off|false|0|no)$/i;
@@ -88,6 +87,7 @@ export class VoiceChatElement extends HTMLElement {
   out = new PlayerOut();
   mic: Microphone | null = null;
   vad: Vad | null = null;
+  earWorker: EarWorker | null = null;
   private root: ShadowRoot;
   private $: Record<string, HTMLElement> = {};
   private ready: Promise<VoiceChat> | null = null;
@@ -130,42 +130,24 @@ export class VoiceChatElement extends HTMLElement {
 
   private fail(message: string) { this.show(this.chat?.state ?? "off", message, true); }
 
-  private ortModule: Promise<Ort> | null = null;
-  /** ONNX Runtime on the main thread, for Silero (the voice and flash-turn have their own in their workers). */
-  private ort(): Promise<Ort> {
-    return this.ortModule ??= (async () => {
-      const ort = await import(new URL("vendor/ort.wasm.min.mjs", this.base).href) as Ort;
-      ort.env.wasm.wasmPaths = new URL("vendor/", this.base).href;
-      ort.env.wasm.numThreads = 1;
-      ort.env.logLevel = "error";
-      return ort;
-    })();
-  }
-
-  /** A file under base, through the voice's cache (a second visit needs no network). */
-  private file(path: string): Promise<ArrayBuffer> { return cachedFile(new URL(path, this.base).href); }
-
-  private async loadDecider(): Promise<Decider | null> {
-    if (this.decider || OFF.test(this.getAttribute("decider") || "")) return this.decider;
-    const decider = new WorkerDecider(new URL("decider-worker.js", HERE));
-    try {
-      await decider.load(this.base);
-      return decider;
-    } catch (e) {
-      decider.terminate();
-      console.warn("voice-chat: flash-turn not loaded, pauses and word rules instead:", e);
-      return null;
+  /** Silero and flash-turn in ear-worker.js (unless the page set vad / decider itself or switched them off). A model that
+   *  does not load: a level detector instead of Silero, pauses and word rules instead of flash-turn. */
+  private async loadEar(): Promise<{vad: Vad; decider: Decider | null}> {
+    const wantVad = !this.vad && (this.getAttribute("vad") || "silero") !== "energy";
+    const wantDecider = !this.decider && !OFF.test(this.getAttribute("decider") || "");
+    let vad = this.vad, decider = this.decider;
+    if (wantVad || wantDecider) {
+      this.earWorker ??= new EarWorker(new URL("ear-worker.js", HERE));
+      try {
+        const loaded = await this.earWorker.load(this.base, {vad: wantVad, decider: wantDecider});
+        vad ??= loaded.vad; decider ??= loaded.decider;
+      } catch (e) {
+        console.warn("voice-chat: ear worker did not start:", e);
+        this.earWorker.terminate(); this.earWorker = null;
+      }
     }
-  }
-
-  private async loadVad(): Promise<Vad> {
-    if ((this.getAttribute("vad") || "silero") === "energy") return new EnergyVad();
-    try {
-      return await SileroVad.load(await this.ort(), await this.file("models/silero_vad.onnx"));
-    } catch (e) {
-      console.warn("voice-chat: Silero VAD not loaded, a level detector instead:", e);
-      return new EnergyVad();
-    }
+    if (!vad && wantVad) console.warn("voice-chat: Silero VAD not loaded, a level detector instead");
+    return {vad: vad ?? new EnergyVad(), decider};
   }
 
   /** Loads the voice and the VAD and makes the VoiceChat (once). */
@@ -185,7 +167,7 @@ export class VoiceChatElement extends HTMLElement {
         accent: this.hasAttribute("accent") ? Number(this.getAttribute("accent")) : 1,
       };
       this.speaker.onstatus = (s) => this.show("loading", s.progress != null ? `${s.text} ${Math.round(s.progress * 100)} %` : s.text);
-      const [vad, decider] = await Promise.all([this.loadVad(), this.loadDecider(),
+      const [{vad, decider}] = await Promise.all([this.loadEar(),
         this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto"})]);
       this.vad = vad;
       this.decider = decider;
