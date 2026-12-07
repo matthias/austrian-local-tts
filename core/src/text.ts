@@ -2,6 +2,9 @@
 // numerals spelled out the way Austrian news readers say them. Plain string functions, no I/O; spokenDates runs them
 // all. cardinal(n) and ordinal(n) are apptor's number words.
 
+/** A number as a word: apptor's cardinal (7 -> "sieben") or ordinal stem (7 -> "siebente"). */
+export type NumberWords = (n: number) => string;
+
 
 // Dates as they are said, before apptor's front end sees them (it reads "3. März 2024" as "dritte März
 // zweitausendvierundzwanzig" and does not know 3.3.2024):
@@ -22,16 +25,17 @@ const N_FORM = /(?:^|[\s(])(?:den|dem|des|am|vom|zum|beim|bis|ab|seit|vor|nach|v
 //   Kapitel IV, Band II, Teil III -> vier, zwei, drei
 // Vitamin C, Plan B, Generation X and the like are letters, not numbers.
 const ROMAN = "(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3})";
-const roman = (r) => [...r].reduce((sum, c, i, a) => { const v = {I: 1, V: 5, X: 10}[c], n = {I: 1, V: 5, X: 10}[a[i + 1]] || 0; return sum + (v < n ? -v : v); }, 0);
+const ROMAN_VALUE: Record<string, number> = {I: 1, V: 5, X: 10};
+const roman = (r: string) => [...r].reduce((sum, c, i, a) => { const v = ROMAN_VALUE[c], n = ROMAN_VALUE[a[i + 1]] || 0; return sum + (v < n ? -v : v); }, 0);
 const NUMBERED = /^(?:Kapitel|Band|Teil|Anhang|Abschnitt|Artikel|Art|Abs|Phase|Stufe|Akt|Szene|Buch|Klasse|Kategorie|Liga|Quartal|Titel|Tafel|Abbildung|Abb|Tabelle|Folge|Staffel|Runde|Nummer|Nr|Punkt|Weltkrieg|Halle|Block|Zone|Gruppe|Typ|Modell|Variante|Serie|Stadion|Terminal)$/u;
 const LETTERED = /^(?:Vitamin|Plan|Generation|Faktor|Hepatitis|Mister|Malcolm|Professor|Dr|Linie|Team|Seite|Tor|Stiege|Tür|Top)$/u;
 const FUNCTION = /^(?:Der|Die|Das|Den|Dem|Des|Im|Am|Zum|Zur|Vom|Beim|Ins|Ein|Eine|Einem|Einen|Einer|In|An|Auf|Und|Oder|Bis|Seit|Nach|Vor|Von|Mit|Für|Unter|Über)$/u;
 const QUEEN = /^(?:Elisabeth|Elizabeth|Maria|Theresia|Katharina|Anna|Viktoria|Victoria|Margarethe|Margrethe|Isabella|Sophie|Zita|Beatrix|Wilhelmina|Juliana|Christina)$/u;
 const S_NAME = /^(?:Franz|Hans|Klaus|Nikolaus|Matthias|Thomas|Andreas|Tobias|Elias|Jonas|Lukas|Markus|Pius|Julius|Augustus|Claudius|Franziskus|Johannes|Paulus|Alois|Louis|Charles|James|Max|Felix|Fritz|Heinz)$/u;
-const either = (words) => words.split("|").map((w) => `[${w[0].toUpperCase()}${w[0]}]${w.slice(1)}`).join("|");
-const governs = (preps) => new RegExp(`(?:^|[\\s(])(?:${either(preps)})\\s+(?:(?:Kaiser|König|Papst|Kaiserin|Königin|Zar|Herzog|Erzherzog|Fürst|Prinz)\\s+)?(?:\\p{Lu}[\\p{L}-]+\\s+){1,3}$`, "u");
+const either = (words: string) => words.split("|").map((w) => `[${w[0].toUpperCase()}${w[0]}]${w.slice(1)}`).join("|");
+const governs = (preps: string) => new RegExp(`(?:^|[\\s(])(?:${either(preps)})\\s+(?:(?:Kaiser|König|Papst|Kaiserin|Königin|Zar|Herzog|Erzherzog|Fürst|Prinz)\\s+)?(?:\\p{Lu}[\\p{L}-]+\\s+){1,3}$`, "u");
 const CASE_DATIVE = governs("unter|von|vom|mit|bei|nach|zu|seit|vor|neben|aus|zwischen"), CASE_ACCUSATIVE = governs("für|gegen|durch|ohne|um|bis");
-function spokenRomans(text, cardinal, ordinal) {
+function spokenRomans(text: string, cardinal: NumberWords, ordinal: NumberWords): string {
   // a ruler's number: a name, then the numeral with its dot
   text = text.replace(new RegExp(`(?<=(\\p{Lu}[\\p{L}-]+)) (${ROMAN})\\.(?![\\p{L}\\d])(\\s+\\p{Ll})?`, "gu"), (all, name, r, lower, at, whole) => {
     if (NUMBERED.test(name) || LETTERED.test(name) || FUNCTION.test(name)) return all;
@@ -51,7 +55,7 @@ function spokenRomans(text, cardinal, ordinal) {
 }
 
 const PREP = "in|an|auf|aus|bei|mit|nach|von|zu|seit|vor|hinter|über|unter|neben|zwischen|während|wegen|ab|bis|für|um|durch|gegen|ohne";
-const ENDING = [                                                   // by the words before the number
+const ENDING: [RegExp, string][] = [                               // by the words before the number
   [new RegExp(`(?:^|[\\s(])(?:${PREP})\\s+(?:der|den|dem|des|einer|einem|einen|eines)\\s+$`, "iu"), "n"],
   [/(?:^|[\s(])(?:den|dem|des|im|am|vom|zum|zur|beim|einem|einen|einer|eines|jedem|jeden|diesem|diesen|ihrem|ihren|seinem|seinen|meinem|meinen|unserem|unseren)\s+$/iu, "n"],
   [/(?:^|[\s(])(?:der|die|das|ins|ans|aufs|eine|diese|jede|ihre|seine|meine|unsere)\s+$/iu, ""],
@@ -61,7 +65,7 @@ const AGAIN = /(?:^|\s)(?:und|oder|bis|sowie)\s+$/iu;
 const FEMININE = /(?:e|ung|heit|keit|schaft|ion|tät|ik|ur|in|ei)$/u;
 const NEUTER = /(?:chen|lein|ment|um|tel)$|^(?:Jahr|Jahrhundert|Jahrzehnt|Mal|Kind|Haus|Buch|Quartal|Semester|Stockwerk|Obergeschoss|Obergeschoß|Geschoss|Geschoß|Kapitel|Spiel|Tor|Lied|Bild|Zimmer|Gebot|Reich|Programm|Konzert|Stück)$/u;
 const STARTER = /^(?:Dann|Danach|Der|Die|Das|Er|Sie|Es|Wir|Ich|Und|Aber|Doch|Dort|Hier|Im|In|Am|Ein|Eine|Man|Später|Heute|Seit|Nach|Vor|Bei|Mit|Für|Wenn|Als|Da|So|Auch|Nur|Noch|Zum|Zur|Von|Auf|An|Aus|Um|Wer|Was|Wie|Wo|Diese|Dieser|Dieses|Jetzt|Damit|Dabei|Dazu)$/u;
-function spokenOrdinals(text, ordinal) {
+function spokenOrdinals(text: string, ordinal: NumberWords): string {
   let last = "r";
   return text.replace(/(?<![\d.,\p{L}])(\d{1,3})\.(?=\s+(\p{L}+))/gu, (all, n, next, at, whole) => {
     const before = whole.slice(0, at);
@@ -98,7 +102,7 @@ function spokenOrdinals(text, ordinal) {
 //   Ö1, CO2, A1                                      -> Ö 1, CO 2 (the letters, then the number; in spokenDates
 //                                                       after the ordinals, so "mit Ö1. Danach" stays a number)
 const RESULT = /^-\p{L}*(?:sieg|niederlage|erfolg|remis|unentschieden|pleite|triumph|endstand|halbzeitstand|pausenstand|zwischenstand|führung)/iu;
-export function spokenNumbers(text, cardinal) {
+export function spokenNumbers(text: string, cardinal: NumberWords): string {
   text = text.replace(/(?<![\d.,])\d{1,3}(?:[.\u00A0\u202F\u2009]\d{3})+(?!\d|\.\d)/g, (n) => n.replace(/\D/g, ""));
   text = text.replace(/(?<![\d.,])(?<!\d[.,;]?\s)[1-9]\d{0,2}(?: \d{3})+(?!\d|\.\d)/gu, (n, at, whole) => {
     const word = whole.slice(0, at).match(/(\p{L}+)\.?\s+$/u)?.[1] ?? "";
@@ -106,7 +110,7 @@ export function spokenNumbers(text, cardinal) {
   });
   // 1100 to 1999 with decimals: apptor would read the whole number as a year (1234,5 -> zwölfhundertvierunddreißig)
   text = text.replace(/(?<![\d.,])(1[1-9]\d\d),(\d+)(?![\d,]|\s?(?:€|Euro(?!\p{L})))/gu, (_, a, b) =>
-    `${cardinal(+a)} Komma ${[...b].map((d) => cardinal(+d)).join(" ")}`);
+    `${cardinal(+a)} Komma ${[...b].map((d: string) => cardinal(+d)).join(" ")}`);
   text = text.replace(/(?<![\d.,])([01]?\d|2[0-4])\.([0-5]\d)(?=\s?Uhr(?!\p{L}))/gu, "$1:$2");
   text = text.replace(/(?<![\d.,:\p{L}-])(1[5-9]\d\d|20\d\d)[-–](1[5-9]\d\d|20\d\d)(?![\d\p{L}])/gu, "$1 bis $2");
   text = text.replace(/(?<![\d.,:/\p{L}-])(1[5-9]\d\d|20\d\d)\/(\d\d|1[5-9]\d\d|20\d\d)(?![\d/\p{L}]|[.,]\d)/gu, (all, a, b) => {
@@ -128,7 +132,7 @@ export function spokenNumbers(text, cardinal) {
 
 // amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR after the number becomes €,
 // € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots, 0,50 € is fünfzig Cent
-export function spokenAmounts(text) {
+export function spokenAmounts(text: string): string {
   text = text.replace(/(\d)\s?EUR(?![\p{L}\d])/gu, "$1 €");
   text = text.replace(/(?<![\p{L}\d])(?:€|EUR)\s?(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?![\d,.]?\d)/gu, "$1 €");
   text = text.replace(/(\d),[-–]{1,2}(?=\s?(?:€|Euro(?!\p{L})))/gu, "$1");
@@ -137,9 +141,11 @@ export function spokenAmounts(text) {
   return text.replace(/(?<![\d.,])0,(\d{2})\s?(?:€|Euro(?!\p{L}))/gu, (all, c) => +c === 0 ? all : +c === 1 ? "ein Cent" : `${+c} Cent`);
 }
 
-export function spokenDates(text, austrian, cardinal, ordinal) {
+/** All of the above, in this order: amounts, numbers, dates, Roman numerals, ordinals, years, a letter with a number.
+ *  austrian: Jänner for January (accent 0.5 or more). */
+export function spokenDates(text: string, austrian: boolean, cardinal: NumberWords, ordinal: NumberWords): string {
   text = spokenNumbers(spokenAmounts(text), cardinal);
-  const year =(y) => (+y >= 2010 && +y <= 2099 ? `zwanzig ${cardinal(+y % 100)}` : y);
+  const year = (y: string) => (+y >= 2010 && +y <= 2099 ? `zwanzig ${cardinal(+y % 100)}` : y);
   text = text.replace(/(?<![\d.,])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{4})(?!\d))?(?![\d])/g, (all, d, m, y) =>
     +d >= 1 && +d <= 31 && +m >= 1 && +m <= 12 ? `${+d}. ${austrian && +m === 1 ? "Jänner" : MONTHS[+m - 1]}${y ? " " + y : ""}` : all);
   text = text.replace(new RegExp(`(?<![\\d.,])(\\d{1,2})\\. (${MONTH})(?:( )(\\d{4})(?!\\d))?`, "gu"), (all, d, month, sp, y, at, whole) => {

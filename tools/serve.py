@@ -1,7 +1,9 @@
-"""Local static server: serves apps/site/ (apps/site/web links apps/web/, which links core/) with the right MIME types
-for .mjs, .wasm and .onnx and without caching, so edits show at once. The landing page is /, the widget's test pages
-/web/widget-test.html and /web/embed-test.html. No special headers are needed (ONNX Runtime runs one WASM thread).
+"""Local static server: serves apps/site/ (apps/site/web links apps/web/dist, the built widget, which links core/) with
+the right MIME types for .mjs, .wasm and .onnx and without caching, so edits show at once (with npm run watch running).
+The landing page is /, the widget's test pages /web/widget-test.html and /web/embed-test.html. No special headers are
+needed (ONNX Runtime runs one WASM thread).
 
+  npm run build (or npm run watch, in another terminal)
   python3 tools/serve.py [--port 8765]   ->  http://localhost:8765/
 """
 import argparse

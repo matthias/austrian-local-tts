@@ -109,7 +109,7 @@ public final class WordTable: @unchecked Sendable {
     }
 }
 
-/// core/js/apptor.js loadApptor's map for one dictionary: the word as written, else a lower-case entry under its
+/// core/src/apptor.ts loadApptor's map for one dictionary: the word as written, else a lower-case entry under its
 /// capitalised spelling.
 struct DictionaryMap: Sendable {
     let table: WordTable

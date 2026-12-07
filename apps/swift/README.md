@@ -2,8 +2,8 @@
 
 Native iOS 17+ / macOS 14+ library for the Austrian German voice
 [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) (24 kHz, voices F2 and M2), plus a SwiftUI demo.
-It runs the same ONNX files as the web version (`core/js/apptor.js`, `core/vendor/apptor/apptor-tts.js`) with ONNX
-Runtime on the CPU, and its text front end is a port of [core/js/](../../core/js/): for the test texts of
+It runs the same ONNX files as the web version (`core/src/apptor.ts`, `core/vendor/apptor/apptor-tts.js`) with ONNX
+Runtime on the CPU, and its text front end is a port of [core/src/](../../core/src/): for the test texts of
 [core/tests/](../../core/tests/) it gives the model the same symbols and stress, piece for piece (see Tests). No network
 at run time.
 
@@ -89,7 +89,7 @@ accent 0–1 (up to 1.6 is accepted but distorts; the web widget's and the demo'
 
 `speed` is the tempo as the web widget shows it: 0.7–1.6 in steps of 0.1 (`VoiceSettings.tempos`), default 1 =
 "1,0×", presets Langsam 0.8, Normal 1, Schnell 1.3 (`VoiceSettings.presets`). The model gets it times
-`VoiceSettings.baseSpeed` (1.15, tts-reader.js `BASE_SPEED`: at the model's own 1.0 the voices sound slow), see
+`VoiceSettings.baseSpeed` (1.15, tts-reader.ts `BASE_SPEED`: at the model's own 1.0 the voices sound slow), see
 `modelSpeed`.
 
 `ApptorOptions`: `threads` (0 = ORT default), `loadVocos` (false saves 17 MB on disk and ≈ 45 MB of memory),
@@ -142,12 +142,12 @@ cd swift && swift test
   date, ordinal and Roman numeral examples; Ö1 news: thousands, times, results, abbreviations, English and French
   words, compounds), each in 4 settings (dictionaries on/off × accent 1.3/0). The sentence split, the text after
   `spokenDates`, the pieces, every symbol and every stress mark have to be the same as in `core/tests/reference.json`.
-  `core/tests/make-reference.mjs` makes `reference.json` by running `core/js/` (`loadApptor`, `spokenDates`) and
+  `core/tests/make-reference.ts` makes `reference.json` by running `core/src/` (`loadApptor`, `spokenDates`) and
   apptor-tts.js in Node with onnxruntime-web (WASM), so the letters-to-phonemes model runs in both: 724 pieces,
-  0 differences. Rerun it after a change to `core/js/` or `core/data/`:
-  `node core/tests/make-reference.mjs > core/tests/reference.json`. The test reads both files from `core/tests/`
+  0 differences. Rerun it after a change to `core/src/` or `core/data/`:
+  `node core/tests/make-reference.ts > core/tests/reference.json`. The test reads both files from `core/tests/`
   (by its own path), so it runs from a checkout of this repository. Two lines the script cannot import
-  (tts-reader.js `speakable`, ApptorModel.speak's sentence split) are copied into it, and it stops if those files no
+  (tts-reader.ts `speakable`, ApptorModel.speak's sentence split) are copied into it, and it stops if those files no
   longer contain them word for word.
 - `testModelSentences`: ApptorModel.speak's split, rewritten for ICU (see below), against values from Node.
 - `testSpeaksEverySentence`, `testCancellationStopsSynthesis`, `testPlayerHighlightsAndJumps` (offline rendering).
@@ -157,8 +157,8 @@ the tests compare the model input, not the audio.
 
 ### Dates, ordinals, Roman numerals
 
-`Text/SpokenDates.swift` ports `spokenDates`, `spokenOrdinals`, `spokenRomans` of `core/js/text.js` with the same
-patterns and word lists, and tts-reader.js `speakable` (· • | as a pause). ICU (NSRegularExpression) refuses three
+`Text/SpokenDates.swift` ports `spokenDates`, `spokenOrdinals`, `spokenRomans` of `core/src/text.ts` with the same
+patterns and word lists, and tts-reader.ts `speakable` (· • | as a pause). ICU (NSRegularExpression) refuses three
 JavaScript patterns, rewritten with the same behaviour:
 
 - `(?<=(\p{Lu}[\p{L}-]+)) ` and `(?<=(\p{Lu}\p{L}+)\.?) ` (the name or noun before a Roman numeral): lookbehinds of

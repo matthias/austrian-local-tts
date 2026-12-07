@@ -16,8 +16,8 @@ The TTS model is based on [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4
 parameters, 24 kHz, voices F2 and M2). To make it sound more "Austrian" it's using the model's accent control, trained
 on Austrian Common Voice recordings (0 is Hochdeutsch, 1 Austrian), apptor's Austrian readings (`austrian-de.json`),
 the Leo dictionary, and Austrian rules such as -ig read as [ik] and a voiceless s. In addition we have a list of word
-fixes in [core/data/lexicon-at.json](core/data/lexicon-at.json), and text rules in [core/js/](core/js/)
-(`text.js`: `spokenAmounts`, `spokenNumbers`, `spokenDates`; `g2p.js`: abbreviations, compounds, Austrian readings),
+fixes in [core/data/lexicon-at.json](core/data/lexicon-at.json), and text rules in [core/src/](core/src/)
+(`text.ts`: `spokenAmounts`, `spokenNumbers`, `spokenDates`; `g2p.ts`: abbreviations, compounds, Austrian readings),
 ported to [apps/swift/Sources/ApptorTTS/Text/](apps/swift/Sources/ApptorTTS/Text/) and
 [FrontEnd/G2P.swift](apps/swift/Sources/ApptorTTS/FrontEnd/G2P.swift). `swift test` checks the Swift version against
 the test texts in [core/tests/](core/tests/).
@@ -30,7 +30,7 @@ each flagged word to listen to.
 
 | Folder | What |
 |---|---|
-| [core/](core/) | What every application shares and other projects can take over: word fixes and abbreviation lists (`data/`), the text rules and our layer over apptor's front end in JavaScript (`js/`), the test texts with their expected output (`tests/`), the dictionary builders (`dictionaries/`), and `fetch.sh` for the models. See [core/README.md](core/README.md) |
+| [core/](core/) | What every application shares and other projects can take over: word fixes and abbreviation lists (`data/`), the text rules and our layer over apptor's front end in TypeScript (`src/`), the test texts with their expected output (`tests/`), the dictionary builders (`dictionaries/`), and `fetch.sh` for the models. See [core/README.md](core/README.md) |
 | [apps/](apps/) | One folder per platform; each wraps `core/` and adds only what its platform needs |
 | [tools/](tools/) | `serve.py` (local server) and `measure/` |
 
@@ -38,17 +38,19 @@ You will find applications for:
 
 | Application | Folder | What |
 |---|---|---|
-| **Web pages** | [apps/web/](apps/web/) | `<tts-reader>` custom element, one-tag embed, worker, cache; test pages. `core`, `data`, `models` and `vendor` in it link to `core/` |
-| **Browser extension** | [apps/extension/](apps/extension/) | extension for Chrome, Firefox and Safari, built from `apps/web/` |
+| **Web pages** | [apps/web/](apps/web/) | `<tts-reader>` custom element, one-tag embed, worker, cache in TypeScript (`src/`), built into `dist/` (`npm run build`) with `data`, `models` and `vendor` linked from `core/`; test pages |
+| **Browser extension** | [apps/extension/](apps/extension/) | extension for Chrome, Firefox and Safari, built from `apps/web/src/` |
 | **iOS and macOS** | [apps/swift/](apps/swift/) | Swift package `ApptorTTS` (library, `apptor-say` CLI, tests) and the SwiftUI demo app |
 | **WordPress** | its own repository | WordPress plugin |
-| **Landing page** | [apps/site/](apps/site/) | the widget reading itself (`apps/site/web` links to `apps/web/`); GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
+| **Landing page** | [apps/site/](apps/site/) | the widget reading itself (`apps/site/web` links to `apps/web/dist/`); GitHub Pages, built by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
 | **Measuring** | [tools/measure/](tools/measure/) | recorded speech against flash-voice's German front end (Whisper, a phone recogniser, a ranked report); the recordings are yours to supply |
 
 ## Quick start
 
 ```bash
+npm install                 # esbuild, TypeScript
 ./core/fetch.sh             # ONNX Runtime Web, the voice, dictionaries -> core/vendor, core/models (gitignored)
+npm run build               # apps/web/src -> apps/web/dist (npm run watch: on every change)
 python3 tools/serve.py      # http://localhost:8765/
 ```
 

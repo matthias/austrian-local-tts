@@ -1,6 +1,6 @@
 // The extension's own page that makes and plays the speech: Chrome's offscreen document, Firefox's and Safari's
-// background page. It owns the one worker (web/tts-worker.js with ONNX Runtime Web and the models) and one
-// web/player.js per tab. Content scripts talk to it over a runtime port ("tts-reader"):
+// background page. It owns the one worker (web/tts-worker.js, built from apps/web/src, with ONNX Runtime Web and the
+// models) and one web/player.js per tab. Content scripts talk to it over a runtime port ("tts-reader"):
 //
 //   in : {ai: id, kind: "pick", data} -> {ai: id, answer}: a question to the browser's local AI model (ai.js)
 //   in : {w: message for the worker, silent}   {p: "unlock" | "enqueue" | "pause" | "resume" | "stop", key, gap}

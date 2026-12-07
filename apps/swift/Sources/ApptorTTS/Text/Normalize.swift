@@ -114,12 +114,12 @@ struct TextNormalizer: Sendable {
     }
 }
 
-// Sentences as the web widget reads them (sentences.js sentences): split after . ! ? … before a capital or digit, not
+// Sentences as the web widget reads them (sentences.ts sentences): split after . ! ? … before a capital or digit, not
 // after abbreviations, ordinal numbers or single letters.
 private let SENTENCE_END = "(?:(?<=[.!?…])|(?<=[.!?…][\"')\\]“»]))\(S)+(?=[\"'(\\[„»]?[A-ZÄÖÜ0-9])"
 private let NOT_AN_END_DE = "(?:(?:^|(?<=\(S)|\\())(?:ca|bzw|usw|vgl|ggf|evtl|inkl|exkl|zzgl|bspw|sog|nr|str|tel|abs|hr|fr|dr|prof|st|mio|mrd|jh|jan|feb|mär|apr|jun|jul|aug|sep|sept|okt|nov|dez|[a-zäöü])|[0-9])\\.\\z"
 
-/// sentences.js sentences(text), on text whose white space is already collapsed to single spaces.
+/// sentences.ts sentences(text), on text whose white space is already collapsed to single spaces.
 func widgetSentences(_ text: String) -> [String] {
     var parts: [String] = []
     var current = ""
@@ -136,7 +136,7 @@ func apptorSentences(_ text: String) -> [String] {
     text.jsTrim.jsSplit("(?<=[.!?…])\(S)+").filter { !$0.isEmpty }
 }
 
-/// ApptorModel.speak's split (core/js/apptor.js), after spokenDates: at . ! ? … and white space, but not after a one- or
+/// ApptorModel.speak's split (core/src/apptor.ts), after spokenDates: at . ! ? … and white space, but not after a one- or
 /// two-digit number with its dot when a lower-case word follows. JS: (?<=[.!?…])(?<!(?<![\d.])\d{1,2}\.(?=\s+\p{Ll}))\s+;
 /// ICU refuses the lookahead of unbounded length inside the lookbehind, so: not after such a number, or not before a
 /// lower-case word (the lookahead looks from the same place, the end of the dot).

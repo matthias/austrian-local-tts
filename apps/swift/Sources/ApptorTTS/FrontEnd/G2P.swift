@@ -13,7 +13,7 @@ struct G2PMeta: Decodable, Sendable {
     let max_len: Int
 }
 
-/// Letters to phones (apptor-tts.js G2P, with core/js/g2p.js splitCompounds layered on top when dictionaries are
+/// Letters to phones (apptor-tts.js G2P, with core/src/g2p.ts splitCompounds layered on top when dictionaries are
 /// loaded). Lookups in this order: Austrian readings (accent >= 0.5: lexicon, apptor's table, Leo), then the plain ones
 /// (lexicon, Wiktionary and the anglicisms, apptor's exceptions), then the English fallback (CMUdict, any case), then the
 /// letters-to-phonemes model. Not thread-safe: one per voice.
@@ -140,7 +140,7 @@ final class G2P {
         return units
     }
 
-    /// core/js/g2p.js abbreviations: g2p.word as patched there (spelled letters joined; a word in capitals no list has
+    /// core/src/g2p.ts abbreviations: g2p.word as patched there (spelled letters joined; a word in capitals no list has
     /// goes to the model with only its first letter a capital), then apptor's word.
     func word(_ w: String, _ austrian: Bool = false) throws -> [Unit] {
         let bare = G2P.bareWord(w)
@@ -157,7 +157,7 @@ final class G2P {
         "ʊ", "uː", "y", "yː", "œ", "øː", "aɪ", "aʊ", "ɔø", "ʊɐ"]
     private static let GLIDE_BEFORE: Set<String> = ["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ɔ", "oː"]
 
-    /// core/js/g2p.js austrianUnits: Austrian readings after apptor's own, as Ö1 news readers say them. t s -> ts (Leo
+    /// core/src/g2p.ts austrianUnits: Austrian readings after apptor's own, as Ö1 news readers say them. t s -> ts (Leo
     /// writes the affricate at a syllable's end as two phones: Gerichtshof); ts i a -> ts j a (sozial, Potenzial,
     /// Initiative; not ziehen); ö, ä or ü + h + en at the end, or + h + er before a vowel, contracted (erhöhen, höhere).
     static func austrianUnits(_ w: String, _ units: [Unit]) -> [Unit] {
@@ -246,7 +246,7 @@ final class G2P {
     }
 
     /// words of one chunk (patched by splitCompounds for the Austrian accent; a spelled abbreviation gives one word per
-    /// letter, core/js/g2p.js abbreviations)
+    /// letter, core/src/g2p.ts abbreviations)
     func words(_ piece: String, _ austrian: Bool = false) throws -> [[Unit]] {
         var out: [[Unit]] = []
         for w in piece.split(separator: " ", omittingEmptySubsequences: true).map(String.init) {
@@ -258,7 +258,7 @@ final class G2P {
         return out
     }
 
-    // ---------------------------------------------------------------- abbreviations (core/js/g2p.js abbreviations)
+    // ---------------------------------------------------------------- abbreviations (core/src/g2p.ts abbreviations)
 
     private static let LETTERS: [String: String] = ["a": "ɑː", "b": "b eː", "c": "ts eː", "d": "d eː", "e": "eː", "f": "ɛ f",
         "g": "ɡ eː", "h": "h ɑː", "i": "iː", "j": "j ɔ t", "k": "k ɑː", "l": "ɛ l", "m": "ɛ m", "n": "ɛ n", "o": "oː",
@@ -301,7 +301,7 @@ final class G2P {
         }
     }
 
-    // ---------------------------------------------------------------- compounds (core/js/g2p.js splitCompounds)
+    // ---------------------------------------------------------------- compounds (core/src/g2p.ts splitCompounds)
 
     struct Part: Equatable { var part: String; var link: String }
     /// best() results are shared objects, as in JavaScript: a caller may change the last part's link in place.

@@ -1,8 +1,8 @@
 // Content script, injected into the active tab on the first click on the toolbar button (background.js). It puts
-// web/tts-reader.js's element in a corner of the page and has it read the page's main text. build.sh bundles this
-// file with tts-reader.js and core/sentences.js from web/ (untouched), player.js and shim.js from here.
+// web/src/tts-reader.ts's element in a corner of the page and has it read the page's main text. build.sh bundles this
+// file with tts-reader.ts and what it imports (web/src, core/src; untouched), player.js and shim.js from here.
 
-import { collectSentences } from "./tts-reader.js";
+import { collectSentences } from "../../web/src/tts-reader.ts";
 import { api, defined, storageReady, hostEvents, ask } from "./shim.js";
 
 const ROOT = "data-tts-reader-root";

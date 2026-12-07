@@ -1,6 +1,6 @@
-# Landing page on GitHub Pages: apps/site/index.html with apps/web/ under /web/, its links into core/ resolved (core/js,
-# data, and models and vendor from core/fetch.sh: ONNX Runtime Web and the apptor voice from Hugging Face). Model files
-# are not in git; they are fetched here and served by Pages.
+# Landing page on GitHub Pages: apps/site/index.html with the built widget (apps/web/dist, npm run build) under /web/,
+# its links into core/ resolved (data, and models and vendor from core/fetch.sh: ONNX Runtime Web and the apptor voice
+# from Hugging Face). Model files are not in git; they are fetched here and served by Pages.
 name: Pages
 on:
   push:
@@ -20,13 +20,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
       - run: ./core/fetch.sh
+      - run: npm run build
       - run: |
           mkdir _site
           cp apps/site/index.html _site/
-          cp -RL apps/web _site/web
-          rm -f _site/web/README.md
+          cp -RL apps/web/dist _site/web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

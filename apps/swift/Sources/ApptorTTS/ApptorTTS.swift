@@ -32,9 +32,9 @@ public struct VoiceSettings: Sendable, Equatable {
     /// The Vocos post-filter (fuller sound; about as much compute again as the speech model).
     public var vocos: Bool
 
-    /// apps/web/tts-reader.js BASE_SPEED: at the model's own 1.0 the voices sound slow, so "1,0×" is 1.15 for the model.
+    /// apps/web/src/tts-reader.ts BASE_SPEED: at the model's own 1.0 the voices sound slow, so "1,0×" is 1.15 for the model.
     public static let baseSpeed: Float = 1.15
-    /// The tempos on offer (tts-reader.js SPEEDS) and the presets Langsam, Normal, Schnell.
+    /// The tempos on offer (tts-reader.ts SPEEDS) and the presets Langsam, Normal, Schnell.
     public static let tempos: [Float] = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]
     public static let presets: [(name: String, speed: Float)] = [("Langsam", 0.8), ("Normal", 1), ("Schnell", 1.3)]
     /// The speed input of the model.
@@ -51,7 +51,7 @@ public struct VoiceSettings: Sendable, Equatable {
         self.vocos = vocos
     }
 
-    /// Both voices: accent 1, melody 1, pitch 0 (apps/web/tts-reader.js MODELS.apptor.tuning)
+    /// Both voices: accent 1, melody 1, pitch 0 (apps/web/src/tts-reader.ts MODELS.apptor.tuning)
     public static func defaults(_ speaker: Speaker) -> (accent: Float, melody: Float, pitch: Float) {
         (1, 1, 0)
     }
@@ -155,7 +155,7 @@ public final class ApptorTTS: @unchecked Sendable {
         let meta = try json("apptor-tiny-tts-at.json", TTSMeta.self)
         sampleRate = Double(meta.sample_rate)
         let tables = try json("frontend-de.json", FrontEndTables.self)
-        // lexicon-at.json (+ the caller's): each word as written, lower case, capitalised and upper case (tts-reader.js)
+        // lexicon-at.json (+ the caller's): each word as written, lower case, capitalised and upper case (tts-reader.ts)
         var merged = try ApptorTTS.orderedWords(try file("lexicon-at.json"))
         merged += resources.lexicon.sorted { $0.key < $1.key }
         var lexicon: [String: String] = [:]
@@ -222,7 +222,7 @@ public final class ApptorTTS: @unchecked Sendable {
         var lineStart = 0
         var first = true
         func block(_ a: Int, _ b: Int) {
-            // white space -> one space, keeping where each character came from (tts-reader.js blockText)
+            // white space -> one space, keeping where each character came from (tts-reader.ts blockText)
             var collapsed: [UInt16] = []
             var map: [Int] = []
             var i = a

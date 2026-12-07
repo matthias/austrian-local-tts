@@ -11,7 +11,7 @@ Voice
   its Vocos post-filter, MIT. Built on apptor-tiny-tts and the tiny-voca architecture by n4ze3m
   (https://github.com/n4ze3m/tiny-voca, Apache-2.0); accent trained with Mozilla Common Voice German (CC0); voices
   synthesised with Qwen3-TTS (Apache-2.0); Vocos by Gemelo AI / charactr (https://github.com/gemelo-ai/vocos, MIT).
-- Sentence splitting (core/js/sentences.js, Swift Normalize.swift) is ported from tiny-voca-de by marselnenaj
+- Sentence splitting (core/src/sentences.ts, Swift Normalize.swift) is ported from tiny-voca-de by marselnenaj
   (https://github.com/marselnenaj/tiny-voca-de, Apache-2.0).
 
 Runtime

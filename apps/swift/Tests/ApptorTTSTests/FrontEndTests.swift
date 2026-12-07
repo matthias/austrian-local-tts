@@ -22,13 +22,13 @@ private struct Reference: Decodable {
 private struct Inputs: Decodable { let texts: [String] }
 
 final class FrontEndTests: XCTestCase {
-    /// core/tests/ of this repository: the texts and the JavaScript front end's output for them (make-reference.mjs).
+    /// core/tests/ of this repository: the texts and the JavaScript front end's output for them (make-reference.ts).
     private func resource(_ name: String) throws -> Data {
         try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../core/tests/\(name)").standardized)
     }
 
-    /// The Swift front end gives the same model input as the web version (reference.json, from make-reference.mjs),
+    /// The Swift front end gives the same model input as the web version (reference.json, from make-reference.ts),
     /// symbol for symbol and stress for stress, for every sentence and piece; and the same text after spokenDates.
     func testSameAsWebVersion() throws {
         let dir = try voiceDirectory()

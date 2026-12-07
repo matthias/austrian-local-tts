@@ -1,5 +1,5 @@
 // <tts-reader>: reads the text of the page aloud in Austrian German, entirely in the browser (apptor-tiny-tts-at in a
-// worker, see tts-worker.js).
+// worker, see tts-worker.ts).
 //
 //   <script type="module" src=".../tts-reader.js"></script>
 //   <tts-reader selector="article"></tts-reader>
@@ -39,22 +39,25 @@
 //   reader.preload()    download the voice into the cache now (resolves when all is cached)
 //   reader.cached       {state: "none" | "partial" | "all", bytes, total} or null; await reader.checkCache() to ask
 //   events: tts-progress {loaded, total, done} (bytes, while downloading), tts-preload {preload, reason}
-// preload attribute: "off" (default) | "auto" | "always": see preloadDecision in tts-cache.js and README.md.
+// preload attribute: "off" (default) | "auto" | "always": see preloadDecision in tts-cache.ts and README.md.
 // The one-tag embed (tts-reader-embed.js) inserts the element; see README.md.
 
-import { Player } from "./player.js";
-import { sentences } from "./core/sentences.js";
-import { plan, usesWebGPU, cacheState, fill, preloadDecision, clearCache } from "./tts-cache.js";
+import { Player } from "./player.ts";
+import { sentences } from "../../../core/src/sentences.ts";
+import { plan, usesWebGPU, cacheState, fill, preloadDecision, clearCache, type CacheState, type Progress } from "./tts-cache.ts";
+import type { Lexicon } from "../../../core/src/apptor.ts";
+import type { BackendChoice, LoadInfo, WorkerMessage, WorkerRequest } from "./messages.ts";
 export { preloadDecision, clearCache };
 
 const HERE = new URL("./", import.meta.url);
 
 // Pronunciations apptor's letters-to-phonemes model gets wrong (data/lexicon-at.json next to this file), plus a page's own
 // (lexicon attribute). Lookups are exact, so each word is added as written, lower case, and capitalised.
-async function lexicon(extra) {
-  const get = (url) => fetch(new URL(url, document.baseURI)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+async function lexicon(extra: string | null): Promise<Lexicon> {
+  const get = (url: string): Promise<Lexicon> =>
+    fetch(new URL(url, document.baseURI)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   const merged = {...await get(new URL("data/lexicon-at.json", HERE).href), ...(extra ? await get(extra) : {})};
-  const out = {};
+  const out: Lexicon = {};
   for (const [w, phones] of Object.entries(merged)) if (!w.startsWith("_"))
     for (const v of [w.toLowerCase(), w[0].toUpperCase() + w.slice(1).toLowerCase(), w.toUpperCase(), w]) out[v] = phones;
   return out;
@@ -83,8 +86,8 @@ const TEXT = {
   de: {play: "Vorlesen", pause: "Pause", resume: "Weiter", female: "Weibliche Stimme", male: "Männliche Stimme",
     speed: "Tempo", note: "Synthetische Stimme", idle: "Text vorlesen lassen", loading: "Stimme wird geladen", download: "Stimme wird heruntergeladen …",
     starting: "Stimme wird gestartet …", first: "Erster Satz wird berechnet …",
-    dl: (a, b) => `Stimme wird geladen: ${a} von ${b} MB`, dlStart: (b) => `Stimme wird geladen, ${b} MB`, dlDone: "Stimme geladen",
-    dlFailed: (a, b) => `Download unterbrochen bei ${a} von ${b} MB. Zum Fortsetzen noch einmal auf Vorlesen klicken.`,
+    dl: (a: string, b: string) => `Stimme wird geladen: ${a} von ${b} MB`, dlStart: (b: string) => `Stimme wird geladen, ${b} MB`, dlDone: "Stimme geladen",
+    dlFailed: (a: string, b: string) => `Download unterbrochen bei ${a} von ${b} MB. Zum Fortsetzen noch einmal auf Vorlesen klicken.`,
     dlLabel: "Download der Stimme", ready: "Bereit", nothing: "Kein Text gefunden",
     error: "Fehler", f: "W", m: "M", region: "Text vorlesen",
     keys: "Während des Vorlesens springt Tab zum nächsten Absatz und Umschalt+Tab zum vorigen; Esc beendet das Vorlesen.",
@@ -102,8 +105,8 @@ const TEXT = {
   en: {play: "Read aloud", pause: "Pause", resume: "Resume", female: "Female voice", male: "Male voice",
     speed: "Speed", note: "Synthetic voice", idle: "Listen to this text", loading: "Loading voice", download: "Downloading voice …",
     starting: "Starting voice …", first: "Preparing the first sentence …",
-    dl: (a, b) => `Loading voice: ${a} of ${b} MB`, dlStart: (b) => `Loading voice, ${b} MB`, dlDone: "Voice loaded",
-    dlFailed: (a, b) => `Download stopped at ${a} of ${b} MB. Click Read aloud again to continue.`,
+    dl: (a: string, b: string) => `Loading voice: ${a} of ${b} MB`, dlStart: (b: string) => `Loading voice, ${b} MB`, dlDone: "Voice loaded",
+    dlFailed: (a: string, b: string) => `Download stopped at ${a} of ${b} MB. Click Read aloud again to continue.`,
     dlLabel: "Voice download", ready: "Ready", nothing: "No text found",
     error: "Error", f: "F", m: "M", region: "Read aloud",
     keys: "While reading, Tab jumps to the next paragraph and Shift+Tab to the previous one; Esc stops reading.",
@@ -120,19 +123,19 @@ const TEXT = {
     credit: 'Voice: <a href="https://huggingface.co/apptor/apptor-tiny-tts-at" target="_blank" rel="noopener">apptor-tiny-tts-at</a> by apptor (Apache-2.0) · Dictionaries: Wiktionary (CC BY-SA 4.0), CMUdict, SALB Leo · <a href="https://github.com/matthias/austrian-local-tts" target="_blank" rel="noopener">austrian-local-tts</a>'},
 };
 const OFF = /^(off|false|0|no)$/i;
-const mb = (bytes) => { const v = bytes / 1e6; return v.toLocaleString("de", {maximumFractionDigits: v < 10 ? 1 : 0}); };
+const mb = (bytes: number) => { const v = bytes / 1e6; return v.toLocaleString("de", {maximumFractionDigits: v < 10 ? 1 : 0}); };
 // clicks on these are the page's own; a click on the readable text otherwise jumps there
 const INTERACTIVE = "a[href],button,input,select,textarea,label,summary,audio,video,[contenteditable]," +
   "[role=button],[role=link],[role=checkbox],[role=tab],[role=menuitem],[tabindex]:not([tabindex='-1']),tts-reader";
 
 // ---------------------------------------------------------------- page text: blocks -> sentences with DOM ranges
-const visible = (e) => e.getClientRects().length > 0 && (!e.checkVisibility || e.checkVisibility({visibilityProperty: true}));
+const visible = (e: Element) => e.getClientRects().length > 0 && (!e.checkVisibility || e.checkVisibility({visibilityProperty: true}));
 
 /** The parts of a selector list: split at the commas outside parentheses, brackets and quotes
  *  ("article:not(.teaser, .ad), main" -> ["article:not(.teaser, .ad)", "main"]). */
-export function selectorParts(list) {
-  const parts = [];
-  let depth = 0, quote = null, start = 0;
+export function selectorParts(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0, quote: string | null = null, start = 0;
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     if (quote) { if (c === "\\") i++; else if (c === quote) quote = null; }
@@ -147,7 +150,7 @@ export function selectorParts(list) {
 
 /** The container to read: the first element of the first part of the selector list that exists; an invalid part is
  *  skipped with a warning. */
-function findRoot(selector) {
+function findRoot(selector: string): Element {
   for (const s of selectorParts(selector)) {
     try { const e = document.querySelector(s); if (e) return e; }
     catch { console.warn(`<tts-reader>: "${s}" is not a valid selector`); }
@@ -158,7 +161,7 @@ function findRoot(selector) {
 /** A test for "never read": inside an element the exclude attribute matches, or inside [data-tts=off]; an element with
  *  data-tts="on" inside such a part (or on it) reads again. Exclusions above root do not count. Invalid parts of the
  *  exclude list are skipped with a warning. */
-function excluder(root, exclude = "") {
+function excluder(root: Element, exclude = ""): (el: Element) => boolean {
   const valid = selectorParts(exclude).filter((s) => {
     try { document.querySelector(s); return true; } catch { console.warn(`<tts-reader>: exclude "${s}" is not a valid selector`); return false; }
   });
@@ -172,40 +175,46 @@ function excluder(root, exclude = "") {
 }
 
 /** Text of one block with whitespace collapsed, and for every character the text node and offset it came from. */
-function blockText(block, excluded = () => false) {
+function blockText(block: Element, excluded: (el: Element) => boolean = () => false) {
   let text = "";
-  const map = [];
-  const add = (c, node, offset) => {
+  const map: [Node, number][] = [];
+  const add = (c: string, node: Node, offset: number) => {
     if (/\s/.test(c)) { if (!text || text.endsWith(" ")) return; c = " "; }
     text += c; map.push([node, offset]);
   };
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => n.nodeType === 1 && (n.matches(SKIP) || excluded(n) || !visible(n) && n.tagName !== "BR")
-      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    acceptNode: (n: Node) => {
+      if (n.nodeType !== 1) return NodeFilter.FILTER_ACCEPT;
+      const e = n as Element;
+      return e.matches(SKIP) || excluded(e) || !visible(e) && e.tagName !== "BR" ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
   });
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.nodeType === 1) { if (n.tagName === "BR") add(" ", n, 0); continue; }
-    const v = n.nodeValue;
+    if (n.nodeType === 1) { if ((n as Element).tagName === "BR") add(" ", n, 0); continue; }
+    const v = n.nodeValue ?? "";
     for (let i = 0; i < v.length; i++) add(v[i], n, i);
   }
   while (text.endsWith(" ")) { text = text.slice(0, -1); map.pop(); }
   return {text, map};
 }
 
+/** One sentence of the page: range null if its text was not found in the block's text. first: the block's first. */
+export interface Sentence { text: string; range: Range | null; block: Element; first: boolean }
+
 /** [{text, range, block, first}] for the readable text under root, in reading order. */
-export function collectSentences(root, exclude = "") {
+export function collectSentences(root: Element, exclude = ""): Sentence[] {
   const excluded = excluder(root, exclude);
   let blocks = [...root.querySelectorAll(BLOCKS)]
     .filter((e) => !e.closest(SKIP) && !excluded(e) && visible(e) && !e.querySelector(BLOCKS));
   if (!blocks.length && !excluded(root)) blocks = [root];
-  const out = [];
+  const out: Sentence[] = [];
   for (const block of blocks) {
     const {text, map} = blockText(block, excluded);
     if (!/[\p{L}\p{N}]/u.test(text)) continue;
     let cursor = 0, first = true;
     for (const piece of sentences(text)) {
       const at = text.indexOf(piece, cursor);
-      let range = null;
+      let range: Range | null = null;
       if (at >= 0) {
         cursor = at + piece.length;
         const [sn, so] = map[at], [en, eo] = map[at + piece.length - 1];
@@ -243,7 +252,7 @@ html[data-tts-reader-keys] [data-tts-reader-current]{outline:2px solid rgba(10,9
   pageStyle = true;
 }
 
-function markSentence(range) {
+function markSentence(range: Range | null) {
   if (!globalThis.CSS?.highlights) return;
   addPageStyle();
   if (!range) { CSS.highlights.delete("tts-reader"); return; }
@@ -254,7 +263,7 @@ function markSentence(range) {
 }
 
 /** The text node and offset under a viewport point, or null. */
-function caretAt(x, y) {
+function caretAt(x: number, y: number): [Node, number] | null {
   if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); return p ? [p.offsetNode, p.offset] : null; }
   const r = document.caretRangeFromPoint?.(x, y);
   return r ? [r.startContainer, r.startOffset] : null;
@@ -262,40 +271,51 @@ function caretAt(x, y) {
 
 /** Index of the sentence a click at (x, y) on `target` falls on: the last sentence of the clicked block that starts at
  *  or before the point; the block's first one if the point is not in its text. -1: not on the readable text. */
-export function sentenceAt(list, target, x, y) {
-  const inBlock = [];
+export function sentenceAt(list: Sentence[], target: Node, x: number, y: number): number {
+  const inBlock: number[] = [];
   for (const [i, s] of list.entries()) if (s.block.contains(target)) inBlock.push(i);
   if (!inBlock.length) return -1;
   const at = caretAt(x, y);
   let found = inBlock[0];
   if (at && list[inBlock[0]].block.contains(at[0]))
     for (const i of inBlock) {
-      try { if (list[i].range && list[i].range.comparePoint(at[0], at[1]) >= 0) found = i; } catch {}
+      try { const r = list[i].range; if (r && r.comparePoint(at[0], at[1]) >= 0) found = i; } catch {}
     }
   return found;
 }
 
 // Separators between parts of a line ("Von der Redaktion · 3. März 2024", "Wien | Kultur") become a pause: the front end
 // would otherwise read a middle dot as "mal". A dot between two numbers (3·4) stays.
-export const speakable = (text) => text.replace(/(?<!\d)\s*[·•|]\s*|\s*[·•|]\s*(?!\d)/g, ", ").replace(/^, |, $/g, "");
+export const speakable = (text: string) => text.replace(/(?<!\d)\s*[·•|]\s*|\s*[·•|]\s*(?!\d)/g, ", ").replace(/^, |, $/g, "");
 
-const editable = (e) => e instanceof Element && !!e.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])");
+const editable = (e: EventTarget | null) => e instanceof Element && !!e.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])");
 
 // ---------------------------------------------------------------- the worker, shared by all readers on the page
-let shared = null;
-function engine() {
+/** What a handler gets for each message type of the worker. */
+type Handlers = {[K in WorkerMessage["type"]]?: (data: Extract<WorkerMessage, {type: K}>) => void};
+interface Engine {
+  worker: Worker;
+  post: (request: WorkerRequest) => void;
+  /** by request id, "ready" (load) or a reader's status key */
+  handlers: Map<string, Handlers>;
+  loaded: LoadInfo | null;
+  loading: Promise<LoadInfo> | null;
+  seq: number;
+}
+let shared: Engine | null = null;
+function engine(): Engine {
   if (shared) return shared;
-  const url = new URL("tts-worker.js", import.meta.url);
+  const url = new URL("tts-worker.js", import.meta.url);   // dist/: the bundled worker next to this file
   // A worker must come from the page's origin; from elsewhere (a CDN) it starts as a same-origin module that imports it.
   const worker = url.origin === location.origin ? new Worker(url, {type: "module"})
     : new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(url.href)};`], {type: "text/javascript"})), {type: "module"});
-  const handlers = new Map();
-  worker.onmessage = ({data}) => {
-    const key = data.id ?? (data.type === "status" ? "status" : "ready");
+  const handlers = new Map<string, Handlers>();
+  worker.onmessage = ({data}: MessageEvent<WorkerMessage>) => {
+    const key = ("id" in data ? data.id : undefined) ?? (data.type === "status" ? "status" : "ready");
     if (data.type === "status") for (const h of handlers.values()) h.status?.(data);
-    else handlers.get(key)?.[data.type]?.(data);
+    else (handlers.get(key)?.[data.type] as ((d: WorkerMessage) => void) | undefined)?.(data);
   };
-  shared = {worker, handlers, loaded: null, loading: null, seq: 0};
+  shared = {worker, post: (request) => worker.postMessage(request), handlers, loaded: null, loading: null, seq: 0};
   return shared;
 }
 
@@ -425,17 +445,52 @@ const ICON = {
   settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
 };
 const CONTROLS = ["voice", "speed", "settings"];
-const list = (v) => new Set((v || "").split(/[\s,]+/).filter((x) => CONTROLS.includes(x)));
+const list = (v: string | null) => new Set((v || "").split(/[\s,]+/).filter((x) => CONTROLS.includes(x)));
+
+type ReaderState = "idle" | "loading" | "playing" | "paused";
+type Control = (typeof CONTROLS)[number];
+// timers kept per element: a block's flash, a control's leave animation
+const flashTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
+const leaveTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 
 class TTSReader extends HTMLElement {
-  constructor() {
-    super();
-    this.state = "idle";            // idle | loading | playing | paused
-    this.run = 0;
-    this.active = [];
-    this.position = 0;              // sentence that is sounding (or next to sound)
-    this.stats = {seconds: 0, computeMs: 0, firstAudioMs: null};
-  }
+  state: ReaderState = "idle";
+  run = 0;
+  active: string[] = [];
+  position = 0;                     // sentence that is sounding (or next to sound)
+  stats: {seconds: number; computeMs: number; firstAudioMs: number | null} = {seconds: 0, computeMs: 0, firstAudioMs: null};
+  voice = 1;
+  speed = 1;                        // shown value
+  hover = false;
+  focused = false;
+  hoverOff?: ReturnType<typeof setTimeout>;
+  sentences?: Sentence[];
+  marked?: Set<Element>;
+  current?: Element | null;
+  playInner?: string;
+  statusText: string | null = null;
+  statusKind: string | null = null;
+  warm = false;
+  stale = false;
+  player?: Player;
+  timer?: ReturnType<typeof setInterval>;
+  statusKey?: string;
+  // files
+  cacheInfo: {state: CacheState["state"]; bytes: number; total: number} | null = null;
+  filling: Promise<void> | null = null;
+  fillControl: AbortController | null = null;
+  priority: RequestPriority = "auto";
+  dlProgress?: {loaded: number; total: number};
+  barShown = false;
+  preloadPlanned = false;
+  preloadInfo?: {preload: boolean; reason: string};
+  watchingConnection = false;
+  onKey?: (e: KeyboardEvent) => void;
+  onClick?: (e: MouseEvent) => void;
+  onPointer?: () => void;
+
+  /** An element in the shadow root (there always is one). */
+  $<E extends Element = HTMLElement>(selector: string): E { return this.shadowRoot!.querySelector<E>(selector)!; }
 
   get t() { return TEXT[this.lang === "en" ? "en" : "de"]; }
   get lang() { return (this.getAttribute("lang") || document.documentElement.lang || "de").startsWith("en") ? "en" : "de"; }
@@ -457,11 +512,11 @@ class TTSReader extends HTMLElement {
   get reading() { return this.state === "loading" || this.state === "playing" || this.state === "paused"; }
   speedText(s = this.speed) { return s.toLocaleString(this.lang, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + "×"; }
   /** The nearest tempo the widget offers (shown value). */
-  static snap(speed) { return SPEEDS.reduce((a, b) => (Math.abs(b - speed) < Math.abs(a - speed) ? b : a)); }
+  static snap(speed: number) { return SPEEDS.reduce((a, b) => (Math.abs(b - speed) < Math.abs(a - speed) ? b : a)); }
 
   connectedCallback() {
     if (this.shadowRoot) return;
-    const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; } })();
+    const saved: {voice?: number; speed?: number} = (() => { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; } })();
     const voiceAttr = (this.getAttribute("voice") || "").toLowerCase();
     this.voice = saved.voice ?? (/^(f|female|w|weiblich|0)/.test(voiceAttr) ? 0 : 1);     // default: male
     this.speed = TTSReader.snap(Number(saved.speed ?? this.getAttribute("speed") ?? 1) || 1);   // shown value
@@ -510,15 +565,15 @@ class TTSReader extends HTMLElement {
           <p class="about credit">${t.credit}</p>
         </form>
       </dialog>`;
-    this.$ = (s) => root.querySelector(s);
     this.$(".play").onclick = () => this.toggle();
-    for (const b of root.querySelectorAll(".voice button")) b.onclick = () => this.setVoice(Number(b.dataset.v));
+    for (const b of root.querySelectorAll<HTMLElement>(".voice button")) b.onclick = () => this.setVoice(Number(b.dataset.v));
     // radio groups made of buttons (voices in the bar, tempo presets): arrow keys choose the next one and move the focus
-    const arrows = (group, choose) => group.addEventListener("keydown", (e) => {
-      const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+    const arrows = (group: HTMLElement, choose: (b: HTMLElement) => void) => group.addEventListener("keydown", (e) => {
+      const steps: Record<string, number | undefined> = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1};
+      const step = steps[e.key];
       if (!step) return;
       e.preventDefault();
-      const items = [...group.querySelectorAll("[role=radio]")], k = items.indexOf(e.target);
+      const items = [...group.querySelectorAll<HTMLElement>("[role=radio]")], k = items.indexOf(e.target as HTMLElement);
       const next = items[(k + step + items.length) % items.length];
       choose(next); this.render(); next.focus();
     });
@@ -526,10 +581,11 @@ class TTSReader extends HTMLElement {
     this.$(".slower").onclick = () => this.stepSpeed(-1);
     this.$(".faster").onclick = () => this.stepSpeed(1);
     this.$(".speed").onkeydown = (e) => {
-      const step = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[e.key];
+      const steps: Record<string, number | undefined> = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1};
+      const step = steps[e.key];
       if (step) { e.preventDefault(); this.stepSpeed(step); }
     };
-    const dialog = this.$("dialog");
+    const dialog = this.$<HTMLDialogElement>("dialog"), form = dialog.querySelector("form")!;
     this.$(".settings").onclick = () => { this.render(); dialog.classList.remove("closing"); dialog.showModal(); };
     // closing animates out first (close button, Esc, a click on the backdrop)
     const close = () => {
@@ -540,25 +596,25 @@ class TTSReader extends HTMLElement {
     };
     dialog.onclick = (e) => { if (e.target === dialog) close(); };
     dialog.oncancel = (e) => { e.preventDefault(); close(); };
-    dialog.querySelector("form").onsubmit = (e) => { e.preventDefault(); close(); };
-    dialog.querySelector("form").oninput = (e) => { if (e.target.name === "voice") this.setVoice(Number(e.target.value)); };
+    form.onsubmit = (e) => { e.preventDefault(); close(); };
+    form.oninput = (e) => { const input = e.target as HTMLInputElement; if (input.name === "voice") this.setVoice(Number(input.value)); };
     // tempo: the buttons and presets announce the new value; the spinbutton is read out by itself
-    const announce = () => { dialog.querySelector(".tempo-live").textContent = this.speedValueText(); };
-    for (const b of dialog.querySelectorAll("[data-step]")) b.onclick = () => { this.stepSpeed(Number(b.dataset.step)); announce(); };
-    const presets = dialog.querySelector(".presets");
-    for (const b of presets.children) b.onclick = () => { this.setSpeed(Number(b.dataset.speed)); announce(); };
+    const announce = () => { dialog.querySelector(".tempo-live")!.textContent = this.speedValueText(); };
+    for (const b of dialog.querySelectorAll<HTMLElement>("[data-step]")) b.onclick = () => { this.stepSpeed(Number(b.dataset.step)); announce(); };
+    const presets = dialog.querySelector<HTMLElement>(".presets")!;
+    for (const b of presets.querySelectorAll<HTMLElement>("button")) b.onclick = () => { this.setSpeed(Number(b.dataset.speed)); announce(); };
     arrows(presets, (b) => this.setSpeed(Number(b.dataset.speed)));
-    dialog.querySelector(".value").onkeydown = (e) => {
+    dialog.querySelector<HTMLElement>(".value")!.onkeydown = (e) => {
       const k = SPEEDS.indexOf(this.speed);
-      const to = {ArrowUp: k + 1, ArrowRight: k + 1, ArrowDown: k - 1, ArrowLeft: k - 1, PageUp: k + 3, PageDown: k - 3,
-        Home: 0, End: SPEEDS.length - 1}[e.key];
+      const keys: Record<string, number | undefined> = {ArrowUp: k + 1, ArrowRight: k + 1, ArrowDown: k - 1, ArrowLeft: k - 1, PageUp: k + 3, PageDown: k - 3,
+        Home: 0, End: SPEEDS.length - 1};
+      const to = keys[e.key];
       if (to === undefined) return;
       e.preventDefault();
       this.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, to))]);
     };
     // "while active": reading, the pointer over the widget (mouse or pen; touch has no hover) or the focus inside it.
     // The pointer leaving waits a moment, so a pass over the edge does not make the controls flicker.
-    this.hover = false; this.focused = false;
     this.addEventListener("pointerenter", (e) => {
       if (e.pointerType === "touch") return;
       clearTimeout(this.hoverOff); if (!this.hover) { this.hover = true; this.render(); }
@@ -579,7 +635,7 @@ class TTSReader extends HTMLElement {
 
   // ------------------------------------------------ files: cache state, download bar, preload
   get base() { return new URL(this.getAttribute("base") || HERE.href, document.baseURI).href.replace(/\/?$/, "/"); }
-  get preloadMode() { const m = (this.getAttribute("preload") || "off").toLowerCase(); return ["auto", "always"].includes(m) ? m : "off"; }
+  get preloadMode(): "off" | "auto" | "always" { const m = (this.getAttribute("preload") || "off").toLowerCase(); return m === "auto" || m === "always" ? m : "off"; }
 
   /** The files this reader's load downloads (depends on vocos, ep, dictionary; WebGPU is asked once). */
   async files() {
@@ -601,7 +657,7 @@ class TTSReader extends HTMLElement {
 
   // One download at a time per reader. priority: "low" for a quiet preload; a click raises it to "high" for the files
   // still to come. Progress goes to the tts-progress event and, once shown, to the bar.
-  download(priority) {
+  download(priority: RequestPriority): Promise<void> {
     if (this.filling) { if (priority !== "low") this.priority = priority; return this.filling; }
     if (!globalThis.caches) return Promise.resolve();
     this.priority = priority;
@@ -613,7 +669,7 @@ class TTSReader extends HTMLElement {
     return this.filling;
   }
 
-  onDownload({loaded, total, done}) {
+  onDownload({loaded, total, done}: Progress) {
     this.dlProgress = {loaded, total};
     this.cacheInfo = {...this.cacheInfo, bytes: loaded, total, state: done ? "all" : loaded ? "partial" : "none"};
     this.dispatchEvent(new CustomEvent("tts-progress", {detail: {loaded, total, done}, bubbles: true, composed: true}));
@@ -624,8 +680,8 @@ class TTSReader extends HTMLElement {
     const bar = this.$(".dl"), {loaded = 0, total = 0} = this.dlProgress ?? {};
     const pct = total ? Math.min(100, Math.floor(100 * loaded / total)) : 0;
     bar.hidden = false;
-    bar.firstChild.style.width = pct + "%";
-    bar.setAttribute("aria-valuenow", pct);
+    (bar.firstElementChild as HTMLElement).style.width = pct + "%";
+    bar.setAttribute("aria-valuenow", String(pct));
     const text = this.t.dl(mb(loaded), mb(total));
     bar.setAttribute("aria-valuetext", text);
     this.setStatus(text);
@@ -637,7 +693,7 @@ class TTSReader extends HTMLElement {
   schedulePreload() {
     if (this.preloadMode === "off" || this.preloadPlanned) return;
     this.preloadPlanned = true;
-    const idle = () => (window.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => this.quietPreload(), {timeout: 5000});
+    const idle = () => (window.requestIdleCallback ?? ((f: () => void, _options?: IdleRequestOptions) => setTimeout(f, 1500)))(() => this.quietPreload(), {timeout: 5000});
     document.readyState === "complete" ? idle() : addEventListener("load", idle, {once: true});
   }
 
@@ -663,17 +719,17 @@ class TTSReader extends HTMLElement {
   disconnectedCallback() {
     if (!this.shadowRoot) return;
     this.stop();
-    document.removeEventListener("keydown", this.onKey);
-    document.removeEventListener("click", this.onClick);
-    document.removeEventListener("pointermove", this.onPointer);
+    document.removeEventListener("keydown", this.onKey!);
+    document.removeEventListener("click", this.onClick!);
+    document.removeEventListener("pointermove", this.onPointer!);
     this.markBlocks([]);
   }
 
   // Tab / Shift+Tab / Esc while reading, click or tap on the text while reading: listeners on the document, so they work
   // wherever the focus is. Bubble phase: an event the page has handled (preventDefault) is left alone.
   listen() {
-    this.onKey ??= (e) => {
-      if (!this.useKeys || !this.reading || this.$("dialog").open || e.defaultPrevented || e.isComposing ||
+    this.onKey ??= (e: KeyboardEvent) => {
+      if (!this.useKeys || !this.reading || this.$<HTMLDialogElement>("dialog").open || e.defaultPrevented || e.isComposing ||
         e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "Escape") { this.stop(); return; }
       if (e.key !== "Tab" || editable(e.target)) return;
@@ -681,10 +737,10 @@ class TTSReader extends HTMLElement {
       document.documentElement.setAttribute("data-tts-reader-keys", "");
       this.skip(e.shiftKey ? -1 : 1);
     };
-    this.onClick ??= (e) => {
+    this.onClick ??= (e: MouseEvent) => {
       if (!this.useClick || !this.reading || e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (!(e.target instanceof Element) || e.target.closest(INTERACTIVE)) return;
-      if (!getSelection().isCollapsed) return;               // a drag that selected text
+      if (getSelection()?.isCollapsed === false) return;               // a drag that selected text
       const list = collectSentences(findRoot(this.getAttribute("selector") || "article, main, body"), this.getAttribute("exclude") || "");
       const i = sentenceAt(list, e.target, e.clientX, e.clientY);
       if (i < 0) return;
@@ -700,7 +756,7 @@ class TTSReader extends HTMLElement {
   }
 
   /** Paragraph jump: +1 to the start of the next block, -1 to the start of the previous one. */
-  skip(step) {
+  skip(step: number) {
     const s = this.sentences;
     if (!s?.length) return;
     let i = Math.min(this.position, s.length - 1);
@@ -711,7 +767,7 @@ class TTSReader extends HTMLElement {
   }
 
   // data-tts-reader-block on the blocks being read (hover outline, cursor), removed from the ones before
-  markBlocks(list) {
+  markBlocks(list: Sentence[]) {
     const now = new Set(list.map((s) => s.block));
     for (const b of this.marked ?? []) if (!now.has(b)) b.removeAttribute("data-tts-reader-block");
     for (const b of now) b.setAttribute("data-tts-reader-block", "");
@@ -719,7 +775,7 @@ class TTSReader extends HTMLElement {
   }
 
   // data-tts-reader-current on the paragraph being read
-  setCurrent(block) {
+  setCurrent(block: Element | null) {
     if (this.current === block) return;
     this.current?.removeAttribute("data-tts-reader-current");
     block?.setAttribute("data-tts-reader-current", "");
@@ -727,13 +783,13 @@ class TTSReader extends HTMLElement {
   }
 
   // a short flash of the paragraph a key jumped to (none with reduced motion: the outline stays)
-  flash(block) {
+  flash(block: Element | undefined) {
     if (!block || !this.useHighlight) return;
     block.removeAttribute("data-tts-reader-flash");
-    void block.offsetWidth;                                  // restart the animation
+    void (block as HTMLElement).offsetWidth;                 // restart the animation
     block.setAttribute("data-tts-reader-flash", "");
-    clearTimeout(block.ttsFlash);
-    block.ttsFlash = setTimeout(() => block.removeAttribute("data-tts-reader-flash"), 900);
+    clearTimeout(flashTimers.get(block));
+    flashTimers.set(block, setTimeout(() => block.removeAttribute("data-tts-reader-flash"), 900));
   }
 
   render() {
@@ -755,49 +811,49 @@ class TTSReader extends HTMLElement {
     // controls: shown always (controls) or once reading (active-controls)
     // default: none from the start, all three while reading
     const always = list(this.getAttribute("controls"));
-    const later = this.hasAttribute("active-controls") ? list(this.getAttribute("active-controls"))
+    const later: Set<Control> = this.hasAttribute("active-controls") ? list(this.getAttribute("active-controls"))
       : new Set(CONTROLS.filter((c) => !always.has(c)));
     for (const name of CONTROLS) {
       const el = this.$("." + name), show = always.has(name) || (later.has(name) && this.engaged);
       const animate = !always.has(name);
       if (show) {
-        clearTimeout(el.leaving); el.classList.remove("leave");
+        clearTimeout(leaveTimers.get(el)); el.classList.remove("leave");
         if (el.hidden) { el.hidden = false; if (animate) el.classList.add("reveal"); }
       } else if (!el.hidden && !el.classList.contains("leave")) {
         if (!animate) { el.hidden = true; continue; }
         el.classList.remove("reveal"); el.classList.add("leave");
-        el.leaving = setTimeout(() => { el.hidden = true; el.classList.remove("leave"); }, 180);
+        leaveTimers.set(el, setTimeout(() => { el.hidden = true; el.classList.remove("leave"); }, 180));
       }
       el.onanimationend = () => el.classList.remove("reveal");
     }
-    for (const b of this.shadowRoot.querySelectorAll(".voice button")) {
+    for (const b of this.shadowRoot!.querySelectorAll<HTMLElement>(".voice button")) {
       const on = Number(b.dataset.v) === this.voice;
       b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1;
     }
     const k = SPEEDS.indexOf(this.speed);
     this.$(".speed output").textContent = this.speedText();
-    this.$(".slower").disabled = k === 0;
-    this.$(".faster").disabled = k === SPEEDS.length - 1;
+    this.$<HTMLButtonElement>(".slower").disabled = k === 0;
+    this.$<HTMLButtonElement>(".faster").disabled = k === SPEEDS.length - 1;
     this.showStatus();
     // the dialog
-    const form = this.$("dialog form");
-    for (const r of form.voice) r.checked = Number(r.value) === this.voice;
-    const value = form.querySelector(".value");
-    value.querySelector("b").textContent = this.speedText();
-    value.querySelector("small").textContent = this.speed === 1 ? t.normal : "";
+    const form = this.$<HTMLFormElement>("dialog form");
+    for (const r of form.querySelectorAll<HTMLInputElement>("input[name=voice]")) r.checked = Number(r.value) === this.voice;
+    const value = form.querySelector(".value")!;
+    value.querySelector("b")!.textContent = this.speedText();
+    value.querySelector("small")!.textContent = this.speed === 1 ? t.normal : "";
     value.setAttribute("aria-valuenow", String(this.speed));
     value.setAttribute("aria-valuetext", this.speedValueText());
-    form.querySelector("[data-step='-1']").disabled = k === 0;
-    form.querySelector("[data-step='1']").disabled = k === SPEEDS.length - 1;
-    const presets = [...form.querySelectorAll(".presets button")];
+    form.querySelector<HTMLButtonElement>("[data-step='-1']")!.disabled = k === 0;
+    form.querySelector<HTMLButtonElement>("[data-step='1']")!.disabled = k === SPEEDS.length - 1;
+    const presets = [...form.querySelectorAll<HTMLButtonElement>(".presets button")];
     for (const b of presets) { const on = Number(b.dataset.speed) === this.speed; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
     if (!presets.some((b) => b.tabIndex === 0)) presets[0].tabIndex = 0;
     // the play button, then what works while reading (touch devices: the tap first, the keys below)
-    const row = ([key, what]) => `<tr><th scope="row">${key}</th><td>${what}</td></tr>`;
+    const row = ([key, what]: string[]) => `<tr><th scope="row">${key}</th><td>${what}</td></tr>`;
     const touch = matchMedia("(pointer: coarse) and (hover: none)").matches;
     const keys = this.useKeys ? t.howKeys : [], click = this.useClick ? [t.howClick] : [];
     const during = touch ? [...click, ...keys] : [...keys, ...click];
-    form.querySelector(".how").innerHTML =
+    form.querySelector(".how")!.innerHTML =
       `<tbody>${row([`<span class="play-key">${ICON.play}${t.howPlay[0]}</span>`, t.howPlay[1]])}</tbody>` +
       (during.length ? `<tbody><tr><th scope="rowgroup" colspan="2" class="group">${t.howWhile}</th></tr>${during.map(row).join("")}</tbody>` : "");
     this.$("#hint").textContent = [this.useKeys && t.keys, this.useClick && t.click].filter(Boolean).join(" ");
@@ -806,12 +862,12 @@ class TTSReader extends HTMLElement {
     document.documentElement.toggleAttribute("data-tts-reader-active", active);
   }
 
-  say(text) { this.$(".sr").textContent = text; }
+  say(text: string) { this.$(".sr").textContent = text; }
   speedValueText() { return this.speedText() + (this.speed === 1 ? ", " + this.t.normal : ""); }
 
   // The line under the bar: "Synthetische Stimme", or while loading the download / start status, or an error.
   // note="off" hides it except while it shows a status or an error.
-  setStatus(text, kind = "status") { this.statusText = text; this.statusKind = text ? kind : null; this.showStatus(); }
+  setStatus(text: string | null, kind = "status") { this.statusText = text; this.statusKind = text ? kind : null; this.showStatus(); }
   showStatus() {
     const note = this.$(".note");
     note.textContent = this.statusText ?? (this.reading ? this.t.note : this.t.idle);
@@ -823,7 +879,7 @@ class TTSReader extends HTMLElement {
   }
   save() { try { localStorage.setItem(STORE, JSON.stringify({voice: this.voice, speed: this.speed})); } catch {} }
 
-  progress(value) {        // null: hidden, true: busy, 0..1: share done
+  progress(value: number | true | null) {        // null: hidden, true: busy, 0..1: share done
     const bar = this.$(".progress");
     bar.hidden = value === null;
     bar.classList.toggle("busy", value === true);
@@ -834,25 +890,25 @@ class TTSReader extends HTMLElement {
   get tuningDefaults() { return TUNING[this.voice] ?? TUNING[1]; }
   get tuning() {
     const d = this.tuningDefaults;
-    const number = (name, min, max) => Math.min(max, Math.max(min, Number(this.getAttribute(name) ?? d[name])));
+    const number = (name: keyof typeof d, min: number, max: number) => Math.min(max, Math.max(min, Number(this.getAttribute(name) ?? d[name])));
     return {accent: number("accent", 0, 1.6), melody: number("melody", 0.2, 1.5), pitch: number("pitch", -6, 6)};
   }
   static observedAttributes = ["accent", "melody", "pitch", "keys", "click", "highlight", "icon", "label", "note", "controls", "active-controls", "preload"];
-  attributeChangedCallback(name, before, now) {
+  attributeChangedCallback(name: string, before: string | null, now: string | null) {
     if (before === now || !this.shadowRoot) return;
     if (name === "preload") { this.schedulePreload(); return; }
     if (name === "highlight" && !this.useHighlight) { markSentence(null); this.setCurrent(null); }
     if (["accent", "melody", "pitch"].includes(name)) this.restart(); else this.render();
   }
 
-  setVoice(v) {
+  setVoice(v: number) {
     if (v === this.voice) return;
     this.voice = v; this.save(); this.render();
     this.restart();
   }
 
   /** setSpeed(shown tempo): snapped to the tempos on offer (0.7 .. 1.6). */
-  setSpeed(s) {
+  setSpeed(s: number) {
     if (!Number.isFinite(Number(s))) { this.render(); return; }
     s = TTSReader.snap(Number(s));
     if (s === this.speed) { this.render(); return; }
@@ -860,7 +916,7 @@ class TTSReader extends HTMLElement {
     this.restart();
   }
 
-  stepSpeed(step) { this.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(this.speed) + step))]); }
+  stepSpeed(step: number) { this.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(this.speed) + step))]); }
 
   // Voice or speed changed: what is queued was made with the old one, so read again from the sentence that sounds now.
   restart() {
@@ -871,8 +927,8 @@ class TTSReader extends HTMLElement {
   async toggle() {
     if (this.state === "playing" || this.state === "loading") { this.pause(); return; }
     if (this.state === "paused") {
-      if (this.stale) { this.stale = false; await this.player.resume(); this.read(this.position); }
-      else { await this.player.resume(); this.state = "playing"; this.render(); }
+      if (this.stale) { this.stale = false; await this.player?.resume(); this.read(this.position); }
+      else { await this.player?.resume(); this.state = "playing"; this.render(); }
       return;
     }
     this.read(0);
@@ -887,7 +943,7 @@ class TTSReader extends HTMLElement {
   // cancels what is queued, without touching state, highlight or buttons (a jump goes on from here)
   halt() {
     const e = shared;
-    for (const id of this.active) { e?.worker.postMessage({type: "cancel", id}); e?.handlers.delete(id); }
+    for (const id of this.active) { e?.post({type: "cancel", id}); e?.handlers.delete(id); }
     this.active = [];
     this.run++;
     clearInterval(this.timer);
@@ -910,17 +966,16 @@ class TTSReader extends HTMLElement {
     return !!l && (!!l.vocos || !this.useVocos);
   }
 
-  load() {
+  load(): Promise<LoadInfo> {
     const e = engine();
     if (e.loading && e.loaded && (e.loaded.vocos || !this.useVocos)) return e.loading;
     if (e.loading && !e.loaded) return e.loading;
     e.handlers.set("ready", {});
     e.loading = new Promise((resolve, reject) => {
       e.handlers.set("ready", {ready: (d) => { e.loaded = d.info; resolve(d.info); }, error: (d) => { e.loading = null; reject(new Error(d.message)); }});
-      const base = this.base;
+      const base = this.base, ep = (this.getAttribute("ep") || "auto") as BackendChoice;
       lexicon(this.getAttribute("lexicon")).then((lexicon) =>
-        e.worker.postMessage({type: "load", base, vocos: this.useVocos,
-          ep: this.getAttribute("ep") || "auto", vocosEp: this.getAttribute("ep") || "auto", lexicon,
+        e.post({type: "load", base, vocos: this.useVocos, ep, vocosEp: ep, lexicon,
           dictionary: this.dictionaries || null}));
     });
     return e.loading;
@@ -929,7 +984,7 @@ class TTSReader extends HTMLElement {
   /** Reads the page from sentence `from`, streaming: sentences go to the worker while less than 30 s are queued.
    *  A jump while reading (keys, click, voice or speed change) keeps the buttons as they are and moves the highlight
    *  at once, so nothing blinks. */
-  async read(from, {flash = false} = {}) {
+  async read(from: number, {flash = false}: {flash?: boolean} = {}) {
     const clicked = performance.now();
     this.halt();
     const myRun = this.run;
@@ -951,11 +1006,11 @@ class TTSReader extends HTMLElement {
     }
     const e = engine();
     // download progress over all files that are downloading (cached files send none)
-    const files = new Map();
+    const files = new Map<string, [number, number]>();
     e.handlers.set(this.statusKey ??= "status-" + Math.random(), {status: (d) => {
       if (this.run !== myRun || this.state !== "loading" || this.warm) return;
       if (d.total) {
-        files.set(d.text, [Math.min(d.received, d.total), d.total]);
+        files.set(d.text, [Math.min(d.received ?? 0, d.total), d.total]);
         let got = 0, all = 0;
         for (const [r, t] of files.values()) { got += r; all += t; }
         this.progress(got / all);
@@ -967,14 +1022,14 @@ class TTSReader extends HTMLElement {
     // First the files into the cache, with the bar (none if all is cached: no flash). An interrupted download keeps
     // what it finished; the next click goes on from there.
     if (!this.warm && globalThis.caches) {
-      let state = null;
+      let state: TTSReader["cached"] = null;
       try { state = this.filling ? null : await this.checkCache(); } catch {}
       if (this.run !== myRun) return;
       if (this.filling || (state && state.state !== "all")) {
-        this.dlProgress = this.filling ? this.dlProgress : {loaded: state.bytes, total: state.total};
+        this.dlProgress = this.filling ? this.dlProgress : {loaded: state!.bytes, total: state!.total};
         this.barShown = true; this.progress(null); this.showBar();
         this.say(this.t.dlStart(mb(this.dlProgress?.total ?? 0)));
-        try { await this.download("high"); } catch (err) {
+        try { await this.download("high"); } catch {
           if (this.run !== myRun) return;
           const {loaded = 0, total = 0} = this.dlProgress ?? {};
           this.stop();
@@ -990,7 +1045,8 @@ class TTSReader extends HTMLElement {
     try { await this.load(); } catch (err) {
       if (this.run === myRun) {
         this.stop();
-        this.say(`${this.t.error}: ${err.message}`); this.setStatus(`${this.t.error}: ${err.message}`, "error");
+        const message = (err as Error).message;
+        this.say(`${this.t.error}: ${message}`); this.setStatus(`${this.t.error}: ${message}`, "error");
       }
       return;
     }
@@ -998,13 +1054,13 @@ class TTSReader extends HTMLElement {
     if (!this.warm) { this.progress(true); this.setStatus(this.t.first); }
     const options = {voice: this.voice, speed: this.speed * BASE_SPEED, vocos: this.useVocos, ...this.tuning};
     let sent = from, finished = from, inFlight = 0;
-    const total = this.sentences.length, player = this.player;
+    const sentences = this.sentences, total = sentences.length, player = this.player;
     const end = () => {
       if (this.run === myRun && finished === total && !player.playing) {
         this.stop(); this.position = 0;
       }
     };
-    const send = (i) => {
+    const send = (i: number) => {
       const id = `tts-reader-${++e.seq}`;
       inFlight++;
       this.active.push(id);
@@ -1015,7 +1071,7 @@ class TTSReader extends HTMLElement {
           if (this.stats.firstAudioMs === null || i === from && d.index === 0) this.stats.firstAudioMs = performance.now() - clicked;
           this.stats.seconds += d.stats.seconds;
           this.stats.computeMs += d.stats.phonemizeMs + d.stats.modelMs + d.stats.vocosMs;
-          const s = this.sentences[i];
+          const s = sentences[i];
           const gap = d.index > 0 ? d.gap ?? 0 : i === from ? 0 : s.first ? 0.35 : SENTENCE_GAP;
           player.enqueue(d.audio, {gap, onStart: () => {
             if (this.run !== myRun) return;
@@ -1026,10 +1082,10 @@ class TTSReader extends HTMLElement {
         },
         done, error: done,
       });
-      e.worker.postMessage({type: "speak", id, text: speakable(this.sentences[i].text), ...options});
+      e.post({type: "speak", id, text: speakable(sentences[i].text), ...options});
     };
     const pump = () => {
-      while (this.run === myRun && sent < total && inFlight < 2 && player.next - player.ctx.currentTime < AHEAD_SECONDS) send(sent++);
+      while (this.run === myRun && sent < total && inFlight < 2 && player.next - player.ctx!.currentTime < AHEAD_SECONDS) send(sent++);
     };
     this.timer = setInterval(() => { if (this.run !== myRun) clearInterval(this.timer); else { pump(); end(); } }, 500);
     pump();

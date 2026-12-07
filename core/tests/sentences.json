@@ -1,5 +1,5 @@
 {
-  "_": "Inputs of the front-end parity test (make-reference.mjs writes the expected output, reference.json; a port must give the same): each line is a block of text (as the web widget reads a paragraph). The article is apps/web/widget-test.html's, as the widget reads it (no footnote mark, the hidden paragraph and the sidebar left out). Then the date, ordinal and Roman numeral examples (core/js/text.js spokenDates).",
+  "_": "Inputs of the front-end parity test (make-reference.ts writes the expected output, reference.json; a port must give the same): each line is a block of text (as the web widget reads a paragraph). The article is apps/web/widget-test.html's, as the widget reads it (no footnote mark, the hidden paragraph and the sidebar left out). Then the date, ordinal and Roman numeral examples (core/src/text.ts spokenDates).",
   "texts": [
     "Die Wiener Kaffeehauskultur",
     "Von der Redaktion · 3. März 2024",

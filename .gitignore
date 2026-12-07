@@ -18,3 +18,4 @@ tools/measure/report*/
 tools/measure/models/
 tools/measure/venv
 tools/measure/*.log
+apps/web/dist/

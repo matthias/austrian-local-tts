@@ -1,7 +1,7 @@
-"""Abbreviations for core/js/g2p.js (abbreviations; Swift: G2P.swift): which are spelled letter by letter (ÖBB, AMS,
+"""Abbreviations for core/src/g2p.ts (abbreviations; Swift: G2P.swift): which are spelled letter by letter (ÖBB, AMS,
 ORF) and which are read as a word (NATO, UNO, WIFO). From flash-voice-fork's script of the same name. From the German Wiktionary extract of kaikki.org (CC BY-SA 4.0): an abbreviation
 whose pronunciation has a vowel for every letter is spelled, any other is a word. Abbreviations Wiktionary gives no
-pronunciation for (or does not have) and that the rule in apptor.js would get wrong are listed here by hand. A spelled
+pronunciation for (or does not have) and that the rule in apptor.ts would get wrong are listed here by hand. A spelled
 one that is also a German word in capitals (AM, IN, BUND, TOP: a word of core/models/wiktionary-de.json or its "_known")
 is left out.
 
@@ -46,7 +46,7 @@ def main(source, model, known, target):
     words = (words - set(LETTERS)) | set(WORDS)
     out = {"_": "Abbreviations: \"_letters\" are spelled letter by letter, \"_words\" are read as a word. From the "
                 "pronunciations of German Wiktionary (kaikki.org extract, CC BY-SA 4.0) and a hand list for Austria; "
-                "core/dictionaries/build_abbreviations.py. Read by core/js/g2p.js abbreviations and Swift G2P.swift.",
+                "core/dictionaries/build_abbreviations.py. Read by core/src/g2p.ts abbreviations and Swift G2P.swift.",
            "_letters": " ".join(sorted(letters)), "_words": " ".join(sorted(words))}
     with open(target, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

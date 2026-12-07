@@ -1,4 +1,4 @@
-// Stand-ins for what web/tts-reader.js uses and a content script cannot have on someone else's page. build.sh has
+// Stand-ins for what web/src/tts-reader.ts uses and a content script cannot have on someone else's page. build.sh has
 // esbuild put these exports in place of the globals of the same name (--inject) inside the content script bundle.
 //
 //   Worker         -> messages over a runtime port to the extension's host page (host.js), which owns the real worker

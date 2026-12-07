@@ -1,0 +1,17 @@
+{
+  "//": "Browser code: core/src (also run in Node by core/tests) and apps/web/src. Node scripts: tsconfig.node.json.",
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  },
+  "include": ["core/src", "apps/web/src"]
+}

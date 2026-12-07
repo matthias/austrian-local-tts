@@ -6,7 +6,7 @@ on any site. Speech is made inside the browser; no page text and no request leav
 - Toolbar button or `Alt+Shift+V`: start, pause, resume.
 - A control in the bottom right corner (the widget's own UI): play/pause, female/male voice, speed, settings, `×` to close.
 - The sentence being read is highlighted; Tab / Shift+Tab jump to the next / previous paragraph, Esc stops and clears
-  the highlight, a click or tap on a paragraph reads from there. These come from `apps/web/tts-reader.js` unchanged.
+  the highlight, a click or tap on a paragraph reads from there. These come from `apps/web/src/tts-reader.ts` unchanged.
 - With text selected, reading starts at the sentence the selection starts in.
 
 ## Build
@@ -15,16 +15,16 @@ on any site. Speech is made inside the browser; no page text and no request leav
 ./build.sh
 ```
 
-Needs Node (`npx` fetches esbuild) and the files of `core/fetch.sh` (models, ONNX Runtime and the dictionaries)
-under `core/models` and `core/vendor`, which `apps/web/` links. Output: `dist/chrome`, `dist/firefox`, `dist/safari`
+Needs Node with the repository's packages (`npm install` at the top: esbuild) and the files of `core/fetch.sh` (models,
+ONNX Runtime and the dictionaries) under `core/models` and `core/vendor`. Output: `dist/chrome`, `dist/firefox`, `dist/safari`
 (120 MB each, not in git). `./build.sh chrome` builds one. Nothing under `apps/web/` or `core/` is changed; run the
 build again after either changes.
 
 | In `dist/<browser>/` | From | Size |
 |---|---|---|
-| `content.js` | `apps/web/tts-reader.js` and its imports (`core/sentences.js`), with `src/content.js`, `src/player.js`, `src/shim.js` (esbuild bundle) | 80 kB |
+| `content.js` | `apps/web/src/tts-reader.ts` and its imports (`tts-cache.ts`, `core/src/sentences.ts`), with `src/content.js`, `src/player.js` (in place of `player.ts`), `src/shim.js` (esbuild bundle) | 80 kB |
 | `background.js`, `host.js`, `ai.js`, `host.html` (`background.html`: Firefox, Safari) | `src/` | 13 kB |
-| `web/tts-worker.js`, `player.js`, `tts-cache.js`; `web/core/` (`apptor.js`, `text.js`, `g2p.js`); `web/data/` (`lexicon-at.json`, `abbreviations-de.json`) | `apps/web/` and `core/`, unchanged | 60 kB |
+| `web/tts-worker.js` (with `tts-cache.ts` and `core/src/`: `apptor.ts`, `text.ts`, `g2p.ts`), `web/player.js`; `web/data/` (`lexicon-at.json`, `abbreviations-de.json`) | `apps/web/src/` (esbuild bundles) and `core/data/`, unchanged | 60 kB |
 | `web/models/apptor/` | speech model, letters-to-phonemes model, Vocos | 48 MB |
 | `web/models/wiktionary-de.dict`, `leo-at.json` | the two dictionaries (`.dict` is `wiktionary-de.json` renamed: Mozilla's linter refuses a JSON file of that size) | 28 MB |
 | `web/vendor/` | onnxruntime-web: WebGPU build (29 MB WASM) and WASM-only build (15 MB) | 43 MB |
@@ -46,16 +46,16 @@ changed under `chrome://extensions/shortcuts` / `about:addons` → gear → "Man
 toolbar click / Alt+Shift+V
   └─ background.js ── injects content.js into the active tab (once), then sends "toggle"
 content.js  (content script, in the page)           host.js  (the extension's own page)
-  <tts-reader> from web/tts-reader.js   ◄─ port ─►    web/tts-worker.js: ONNX Runtime Web, models, dictionaries
+  <tts-reader> from tts-reader.ts      ◄─ port ─►    web/tts-worker.js: ONNX Runtime Web, models, dictionaries
   page text, highlight, keys, clicks                  web/player.js: Web Audio
 ```
 
 - **The widget runs in the content script**, because highlight, Tab/Esc and click-to-jump work on the page's DOM.
-  `web/tts-reader.js` is bundled as it is; `src/shim.js` stands in for what a content script lacks (esbuild `--inject`):
+  `apps/web/src/tts-reader.ts` is bundled as it is; `src/shim.js` stands in for what a content script lacks (esbuild `--inject`):
   `Worker` (a runtime port to `host.js`), `fetch` of extension files (through the background), `localStorage`
   (`storage.local`, so voice and speed are the same on every site), `customElements` / `HTMLElement` (Chrome has no
   element registry in content scripts, and a page may define `<tts-reader>` itself). `src/player.js` takes the place of
-  `web/player.js` with the same interface and forwards to the real one in the host.
+  `apps/web/src/player.ts` with the same interface and forwards to the real one in the host.
 - **Synthesis and audio run in a page of the extension**, not in the web page: Chrome's offscreen document
   (`host.html`, reasons `AUDIO_PLAYBACK` and `WORKERS`), Firefox's and Safari's background page. Why:
   - a page's CSP (`worker-src`, `script-src` without `wasm-unsafe-eval`, `connect-src`) blocks workers, WASM and the

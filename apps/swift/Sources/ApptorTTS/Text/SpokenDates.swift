@@ -1,6 +1,6 @@
 import Foundation
 
-// core/js/text.js spokenDates, spokenOrdinals, spokenRomans: dates, ordinals and Roman numerals as they are said, before
+// core/src/text.ts spokenDates, spokenOrdinals, spokenRomans: dates, ordinals and Roman numerals as they are said, before
 // apptor's front end sees the text. Same patterns and word lists, written for ICU (see JSRegex.swift): \d is [0-9],
 // \s is S, $ is \z. Two lookbehinds of unbounded length, which ICU refuses, are checked in code instead (spokenRomans).
 //
@@ -104,7 +104,7 @@ func spokenOrdinals(_ text: String) -> String {
     })
 }
 
-/// core/js/text.js spokenAmounts: amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR
+/// core/src/text.ts spokenAmounts: amounts as apptor's front end reads them ("42,50 €" -> zweiundvierzig Euro fünfzig): EUR
 /// after the number becomes €, € or EUR before it moves behind it, 42,- € loses its dash, 1.234,50 € its thousands dots,
 /// 0,50 € is fünfzig Cent.
 func spokenAmounts(_ text: String) -> String {
@@ -121,7 +121,7 @@ func spokenAmounts(_ text: String) -> String {
     }
 }
 
-/// core/js/text.js spokenNumbers: 7.500 -> 7500; 30 000 (a plain space; not after a label such as Tabelle, in a list or
+/// core/src/text.ts spokenNumbers: 7.500 -> 7500; 30 000 (a plain space; not after a label such as Tabelle, in a list or
 /// from a 0) -> 30000; 1.234,5 -> tausendzweihundertvierunddreißig Komma fünf; 12.26 Uhr -> 12:26 Uhr; 6:5, 2:1-Sieg,
 /// 1-0-Auswärtssieg, das 1-2 war -> 6 zu 5; 2027-2028 -> 2027 bis 2028; 2027/28 -> 2027 28, 2027/2030 -> 2027 bis 2030;
 /// 3D -> 3 D; 1960er -> neunzehnhundertsechziger. (Ö1 -> Ö 1 is the last step of spokenDates.)
@@ -194,7 +194,7 @@ func spokenDates(_ text: String, austrian: Bool) -> String {
     return text.jsReplace("(?<![\\p{L}0-9])(\\p{Lu}{1,3})([0-9]{1,2})(?![\\p{L}0-9])", template: "$1 $2")
 }
 
-/// tts-reader.js speakable: separators between parts of a line ("Von der Redaktion · 3. März 2024", "Wien | Kultur")
+/// tts-reader.ts speakable: separators between parts of a line ("Von der Redaktion · 3. März 2024", "Wien | Kultur")
 /// become a pause; a dot between two numbers (3·4) stays.
 func speakable(_ text: String) -> String {
     text.jsReplace("(?<![0-9])\(S)*[·•|]\(S)*|\(S)*[·•|]\(S)*(?![0-9])", template: ", ").jsReplace("^, |, \\z", template: "")

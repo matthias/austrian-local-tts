@@ -7,7 +7,7 @@ A custom element that reads the text of the page it sits on, sentence by sentenc
 <tts-reader selector="article"></tts-reader>
 ```
 
-Copy `apps/web/` to the server with its links resolved (`cp -RL apps/web <target>`: `core/`, `data/`, `models/` and `vendor/` link to the repository's `core/`; `models/` and `vendor/` come from `./core/fetch.sh`). Before the first click only `tts-reader.js`, `player.js`, `core/sentences.js`, `data/lexicon-at.json` and `tts-cache.js` load; the models download on the first click and stay in the Cache API.
+Build it (`npm run build`, see Build below) and copy `apps/web/dist/` to the server with its links resolved (`cp -RL apps/web/dist <target>`: `data/`, `models/` and `vendor/` link to the repository's `core/`; `models/` and `vendor/` come from `./core/fetch.sh`). Before the first click only `tts-reader.js` (with the player, the sentence split and the cache code bundled in) and `data/lexicon-at.json` load; the models download on the first click and stay in the Cache API.
 
 | Attribute | Default | |
 |---|---|---|
@@ -48,31 +48,39 @@ Scripting, after `customElements.whenDefined("tts-reader")`:
 | `reader.cached` | `{state: "none" \| "partial" \| "all", bytes, total}`, or `null` until known; `await reader.checkCache()` asks now (reads the size list and the Cache API, downloads nothing) |
 | `tts-progress` event | `detail: {loaded, total, done}` in bytes, while the voice downloads (preload or first click), for a host page's own bar |
 | `tts-preload` event | `detail: {preload, reason}`: what the preload check decided |
-| `preloadDecision(mode)`, `clearCache()` | exported by `tts-reader.js` (from `tts-cache.js`): the preload check on its own (for the extension or a WordPress setting) and removing the cached files |
+| `preloadDecision(mode)`, `clearCache()` | exported by `tts-reader.js` (from `tts-cache.ts`): the preload check on its own (for the extension or a WordPress setting) and removing the cached files |
 
 **Download.** On the first click a bar under the controls counts up over all files of the load together ("Stimme wird geladen: 12 von 107 MB"; `role="progressbar"` with `aria-valuenow`; screen readers hear one message at the start and one at the end). The files are ONNX Runtime's WASM binary, the model, its letters-to-phonemes model, Vocos and the `dictionary` files: the widget downloads them on the page into the Cache API (three at a time) and then starts the worker, which reads them from there. The total is known before the first byte from `models/files.json`, a list of file sizes that `core/manifest.py` writes (`core/fetch.sh` runs it; run it again after building a dictionary); a file it does not list is asked for with a HEAD request. Chosen over HEAD requests for everything because it is one 1 KB request and its sizes are the uncompressed bytes the bar counts (a server that compresses would report smaller `Content-Length`s). From the cache the start shows no bar. An interrupted download says so ("Download unterbrochen bei 81 von 107 MB …"); the files finished by then stay cached and the next click goes on from there. Stopping during the download stops it too. Without the Cache API (some private modes) the worker downloads as before and the line shows a percentage.
 
-**`preload="auto"`** (`preloadDecision` in `tts-cache.js`): with the Network Information API (Chromium; `type` only on Android) no preload on `cellular`, below `4g` or below 5 Mbit/s; without it (Safari, Firefox) preload on desktop-class devices (fine pointer) and not on phones and tablets (coarse pointer). Never with Save-Data (`navigator.connection.saveData` or `prefers-reduced-data`), for `always` as well. If the connection turns cellular or slow while a quiet preload runs, it stops; what is cached stays.
+**`preload="auto"`** (`preloadDecision` in `tts-cache.ts`): with the Network Information API (Chromium; `type` only on Android) no preload on `cellular`, below `4g` or below 5 Mbit/s; without it (Safari, Firefox) preload on desktop-class devices (fine pointer) and not on phones and tablets (coarse pointer). Never with Save-Data (`navigator.connection.saveData` or `prefers-reduced-data`), for `always` as well. If the connection turns cellular or slow while a quiet preload runs, it stops; what is cached stays.
 
 ## Build
 
 ```bash
+npm install                     # esbuild, TypeScript (at the top of the repository)
 ./core/fetch.sh                 # ONNX Runtime Web + apptor-tiny-tts-at + dictionaries -> core/vendor, core/models (gitignored)
+npm run build                   # src/ -> dist/; npm run watch rebuilds on every change; npm run check type-checks
 python3 tools/serve.py          # http://localhost:8765/ (landing page), /web/widget-test.html, /web/embed-test.html
 ```
 
-| File | |
+`build.ts` (esbuild) bundles each entry with what it imports from `src/` and `core/src/`; `apptor-tts.js` and ONNX Runtime Web are not bundled, the worker imports them by URL from `vendor/` at run time.
+
+| Source (`src/`) | Built (`dist/`) | |
+|---|---|---|
+| `tts-reader.ts` | `tts-reader.js` | the element: controls, text collection, highlight, keys, download bar, playback loop (ES module) |
+| `tts-reader-embed.ts` | `tts-reader-embed.js` | one-tag embed: loads `tts-reader.js` and inserts the element (classic script) |
+| `tts-worker.ts` | `tts-worker.js` | module worker: ONNX Runtime Web, loads the voice through the cache, reads sentence by sentence |
+| `tts-cache.ts` | in both | file list, sizes (`models/files.json`), Cache API, `preloadDecision`, `clearCache` |
+| `player.ts` | in `tts-reader.js` | Web Audio queue |
+| `messages.ts`, `env.d.ts` | – | types: the messages between element and worker; browser APIs TypeScript's DOM library lacks |
+| `core/src/` | in both | `apptor.ts` (runs apptor's `apptor-tts.js` one sentence at a time, with dictionaries), `text.ts` (numbers, dates, ordinals, Roman numerals), `g2p.ts` (abbreviations, compounds, Austrian readings), `sentences.ts` (sentence split); see [core/README.md](../../core/README.md) |
+
+| In `dist/` | |
 |---|---|
-| `tts-reader.js` | the element: controls, text collection, highlight, keys, download bar, playback loop |
-| `tts-reader-embed.js` | one-tag embed: loads `tts-reader.js` and inserts the element |
-| `tts-worker.js` | module worker: ONNX Runtime Web, loads the voice through the cache, reads sentence by sentence |
-| `tts-cache.js` | file list, sizes (`models/files.json`), Cache API, `preloadDecision`, `clearCache` |
-| `player.js` | Web Audio queue |
-| `core/` → `core/js/` | `apptor.js` (runs apptor's `apptor-tts.js` one sentence at a time, with dictionaries), `text.js` (numbers, dates, ordinals, Roman numerals), `g2p.js` (abbreviations, compounds, Austrian readings), `sentences.js` (sentence split); see [core/README.md](../../core/README.md) |
 | `data/` → `core/data/` | `lexicon-at.json` (pronunciations the letters-to-phonemes model gets wrong: Melange, …), `abbreviations-de.json` |
 | `models/`, `vendor/` → `core/` | the voice, dictionaries and ONNX Runtime Web from `core/fetch.sh` (gitignored); `core/manifest.py` writes `models/files.json` |
-| `widget-test.html` | test page with a sidebar: look, controls, preload, cache, embed code (`?dict` with dictionaries) |
-| `embed-test.html` | the one-tag embed |
+| `widget-test.html` → `../widget-test.html` | test page with a sidebar: look, controls, preload, cache, embed code (`?dict` with dictionaries) |
+| `embed-test.html` → `../embed-test.html` | the one-tag embed |
 
 
 ## One-tag embed: `tts-reader-embed.js`

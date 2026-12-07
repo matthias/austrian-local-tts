@@ -8,19 +8,22 @@
 // the top if that is what matched). Every data-* attribute of the script tag becomes an attribute of the widget
 // (data-selector -> selector, data-exclude -> exclude, data-model -> model, data-keys -> keys, ...). Runs once per page.
 // The element: document.querySelector("tts-reader"); after customElements.whenDefined("tts-reader") it has toggle(),
-// read(index), pause(), stop() and state (see tts-reader.js). window.ttsReaderEmbed is a promise of it.
+// read(index), pause(), stop() and state (see tts-reader.ts). window.ttsReaderEmbed is a promise of it.
+// Built as a classic script (esbuild --format=iife).
+declare global { interface Window { ttsReaderEmbed?: Promise<HTMLElement> } }
+
 (function () {
-  const script = document.currentScript;
+  const script = document.currentScript as HTMLScriptElement | null;
   if (!script || window.ttsReaderEmbed) return;
   const module = new URL("tts-reader.js", script.src).href;
   const attributes = {...script.dataset};
   window.ttsReaderEmbed = new Promise((resolve, reject) => {
     const start = () => {
       const selector = attributes.selector || "article, main, body";
-      let target = null;
+      let target: Element | null = null;
       // the parts of the list: commas inside :not(...), [...] or quotes do not split
-      const parts = [];
-      let depth = 0, quote = null, from = 0;
+      const parts: string[] = [];
+      let depth = 0, quote: string | null = null, from = 0;
       for (let i = 0; i < selector.length; i++) {
         const c = selector[i];
         if (quote) { if (c === "\\") i++; else if (c === quote) quote = null; }
@@ -37,7 +40,7 @@
       target ??= document.body;
       const reader = document.createElement("tts-reader");
       for (const [key, value] of Object.entries(attributes))
-        reader.setAttribute(key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), value);
+        reader.setAttribute(key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), value ?? "");
       if (!attributes.selector) reader.setAttribute("selector", selector);
       if (target === document.body || target === document.documentElement) document.body.prepend(reader);
       else target.before(reader);
@@ -47,3 +50,5 @@
     else start();
   });
 })();
+
+export {};

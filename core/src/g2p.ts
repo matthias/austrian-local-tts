@@ -1,5 +1,12 @@
 // Our layer over apptor's letters-to-phonemes step (apptor-tts.js G2P): Austrian readings, abbreviations and
-// compounds. Each function wraps the methods of a G2P object; loadApptor (apptor.js) calls them in that order.
+// compounds. Each function wraps the methods of a G2P object; loadApptor (apptor.ts) calls them in that order.
+
+import type { G2P, Unit } from "./apptor-tts.d.ts";
+
+/** A word's listed reading (lexicon, dictionaries, apptor's tables), if any; au: accent 0.5 or more. */
+export type Listed = (w: string, au: boolean) => string | undefined;
+/** abbreviations-de.json */
+export interface AbbreviationLists { _letters?: string; _words?: string }
 
 // Abbreviations (abbreviations-de.json; the rule of flash-voice-fork's g2p_de.py): "_letters" are spelled letter by
 // letter (ÖBB, AMS, ORF, VfGH), "_words" read as a word (NATO, UNO, ZIB). One neither lists is spelled if it is 2
@@ -10,10 +17,10 @@
 // Austrian with the accent at 0.5 or more ("je", "kwe"). Any other word in capitals (WIEN, ONE in "Google ONE") goes to
 // the model as if only its first letter were a capital: the model drops letters of capitals (ORF -> ɔɾf, USA -> uːsɑː).
 // The front of a hyphenated compound comes with its hyphen (ORF-Anfrage: "ORF-") and is judged without it.
-const LETTERS = {a: "ɑː", b: "b eː", c: "ts eː", d: "d eː", e: "eː", f: "ɛ f", g: "ɡ eː", h: "h ɑː", i: "iː", j: "j ɔ t",
+const LETTERS: Record<string, string> = {a: "ɑː", b: "b eː", c: "ts eː", d: "d eː", e: "eː", f: "ɛ f", g: "ɡ eː", h: "h ɑː", i: "iː", j: "j ɔ t",
   k: "k ɑː", l: "ɛ l", m: "ɛ m", n: "ɛ n", o: "oː", p: "p eː", q: "k uː", r: "ɛ ɾ", s: "ɛ s", t: "t eː", u: "uː", v: "f aʊ",
   w: "v eː", x: "ɪ k s", y: "y p s ɪ l ɔ n", z: "ts ɛ t", ä: "ɛː", ö: "øː", ü: "yː", ß: "ɛ s ts ɛ t"};
-const LETTERS_AUSTRIAN = {j: "j eː", q: "k v eː"};
+const LETTERS_AUSTRIAN: Record<string, string> = {j: "j eː", q: "k v eː"};
 const VOWEL_LETTERS = new Set("aeiouäöüy");
 const CAPITALS = /^[A-ZÄÖÜ]+$/;
 const NOT_SPELLED = /^(?:[IVX]+|AB|AM|AN|DA|DU|EI|ER|ES|IM|IN|JA|JE|OB|SO|UM|WO|ZU|BE|BY|DO|GO|HI|IS|ME|MY|NO|OF|OH|ON|TO|UP|WE)$/;
@@ -22,13 +29,13 @@ const C = "[BCDFGHJKLMNPQRSTVWXZ]", V = "[AEIOUÄÖÜY]";
 const SYLLABLE = new RegExp(`^(?:(?:Y|${C})(?:${V}(?:${C}|${V}))|${V}(?:${V}${C}|${C}${V})` +
   `|(?:S[CKLMNPTW]|[BDFGKPTW]R|[BCFGKPS]L|[CPST]H|TW|QU|KN)${V}` +
   `|${V}(?:LL|FF|SS|DD|GG|NN|TT|CK|SK|ST|NT|ND|LT|LD|RT|RD|RM|RN|NG|NK|FT|CT|PT|MP|LF|LM|LK|CH|X.?))$`);
-export const bareWord = (w) => (w.length > 1 && w.endsWith("-") ? w.slice(0, -1) : w);
+export const bareWord = (w: string): string => (w.length > 1 && w.endsWith("-") ? w.slice(0, -1) : w);
 
-export function abbreviations(g2p, {_letters = "", _words = ""}, known, listed) {
+export function abbreviations(g2p: G2P, {_letters = "", _words = ""}: AbbreviationLists, known: Set<string>, listed: Listed): void {
   const spell = new Set(_letters.split(" ").filter(Boolean)), asWord = new Set(_words.split(" ").filter(Boolean));
   const word = g2p.word.bind(g2p), words = g2p.words.bind(g2p);
   // -> the letters, each [[phone, stress], ...], or null
-  function spelled(w, au) {
+  function spelled(w: string, au: boolean): Unit[][] | null {
     if (NOT_SPELLED.test(w) || listed(w, au)) return null;
     const L = [...w];
     if (!spell.has(w)) {
@@ -40,20 +47,20 @@ export function abbreviations(g2p, {_letters = "", _words = ""}, known, listed) 
         return null;
     }
     return L.map((c) => {
-      const units = ((au && LETTERS_AUSTRIAN[c.toLowerCase()]) || LETTERS[c.toLowerCase()]).split(" ").map((u) => [u, 0]);
+      const units = ((au && LETTERS_AUSTRIAN[c.toLowerCase()]) || LETTERS[c.toLowerCase()]).split(" ").map((u): Unit => [u, 0]);
       units[units.findIndex(([u]) => "aeiouyøɑɛɪɔ".includes(u[0]))][1] = 1;
       return units;
     });
   }
-  g2p.word = async (w, au = false) => {
+  g2p.word = async (w: string, au = false) => {
     const bare = bareWord(w), letters = spelled(bare, au);
     if (letters) return letters.flat();
     if ([...bare].length > 1 && CAPITALS.test(bare) && !listed(bare, au))
       w = bare[0] + bare.slice(1).toLowerCase() + w.slice(bare.length);   // the model garbles words in capitals
     return word(w, au);
   };
-  g2p.words = async (piece, au = false) => {
-    const out = [];
+  g2p.words = async (piece: string, au = false) => {
+    const out: Unit[][] = [];
     for (const w of piece.split(" ").filter(Boolean)) {
       const letters = spelled(bareWord(w), au);
       out.push(...(letters || await words(w, au)));
@@ -69,8 +76,8 @@ export function abbreviations(g2p, {_letters = "", _words = ""}, known, listed) 
 const VOWEL_PHONES = new Set(["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ə", "ɐ", "ɜ", "ɪ", "i", "iː", "ɔ", "oː", "ʊ", "uː", "y", "yː",
   "œ", "øː", "aɪ", "aʊ", "ɔø", "ʊɐ"]);
 const GLIDE_BEFORE = new Set(["a", "ɑ", "ɑː", "ɛ", "ɛː", "eː", "ɔ", "oː"]);
-function austrianUnits(w, units) {
-  const out = [];
+function austrianUnits(w: string, units: Unit[]): Unit[] {
+  const out: Unit[] = [];
   for (const [u, s] of units) {
     const last = out[out.length - 1];
     if (u === "s" && last?.[0] === "t") out[out.length - 1] = ["ts", Math.max(last[1], s)];
@@ -88,9 +95,9 @@ function austrianUnits(w, units) {
         out.splice(i + 1, 1);
   return out;
 }
-export function austrianReadings(g2p) {
+export function austrianReadings(g2p: G2P): void {
   const word = g2p.word.bind(g2p);
-  g2p.word = async (w, au = false) => (au ? austrianUnits(w, await word(w, au)) : word(w, au));
+  g2p.word = async (w: string, au = false) => (au ? austrianUnits(w, await word(w, au)) : word(w, au));
 }
 
 // Compounds. A word a dictionary lists is split only where its entry marks a compound (a secondary stress: Kaffeehaus,
@@ -101,23 +108,27 @@ export function austrianReadings(g2p) {
 // The endings of superlatives (-ster, -esten) are not parts.
 // Main stress on the first part, the rest secondary. Austrian (accent 0.5 or more): the parts are handed to the model as
 // separate words (Kaffee | haus), so the first part keeps its full length.
-export function splitCompounds(g2p, known) {
+/** A word cut into parts: [part, linking letters] (Staat|s|anwalt: ["Staat", "s"], ["Anwalt", ""]). */
+type Part = [part: string, link: string];
+interface Split { parts: Part[]; links: number; min: number }
+
+export function splitCompounds(g2p: G2P, known: Set<string>): void {
   const word1 = g2p.word1.bind(g2p), words = g2p.words.bind(g2p);
-  const entry = (w, au) => (au && g2p.austrian[w]) || g2p.exceptions[w];
-  const cap = (w) => w[0].toUpperCase() + w.slice(1);
-  const isKnown = (w) => known.has(w.toLowerCase());
+  const entry = (w: string, au: boolean) => (au && g2p.austrian[w]) || g2p.exceptions[w];
+  const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+  const isKnown = (w: string) => known.has(w.toLowerCase());
   const SHORT = /^(dom|hof|weg|see|tor|amt|rat|bad|tag|bau|eck|ort|zug|bus|bahn)$/i;   // 3-letter last parts allowed
   const SUFFIX = /^(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end|erin|erinnen|ation|ationen|ismus|ität|ster|sten|stem|stes|ester|esten|estem|estes)$/i;
   const LINKS = ["", "s", "n", "en", "es"];
   // the end of head that is the s of tail's st, sp or sch (Gazas|treifen: "s"; Grünst|reifen: "st"), else ""
-  const takenS = (head, tail) => /s$/i.test(head) && /^(?:t|p|ch)/i.test(tail) ? head.slice(-1)
+  const takenS = (head: string, tail: string) => /s$/i.test(head) && /^(?:t|p|ch)/i.test(tail) ? head.slice(-1)
     : /s[tp]$/i.test(head) && /^[rl]/i.test(tail) ? head.slice(-2) : /sch$/i.test(head) && /^[lmnw]/i.test(tail) ? head.slice(-3) : "";
-  const memo = new Map();
+  const memo = new Map<string, Split | null>();
   // the best split of w into known parts: fewest parts, then without linking letters, then the most even
-  function best(w, last) {
+  function best(w: string, last: boolean): Split | null {
     const key = w + (last ? "|" : "");
-    if (memo.has(key)) return memo.get(key);
-    let out = null;
+    if (memo.has(key)) return memo.get(key) ?? null;
+    let out: Split | null = null;
     if (isKnown(w) && (w.length >= 4 || (last && SHORT.test(w)))) out = {parts: [[w, ""]], links: 0, min: w.length};
     else {
       const L = [...w];
@@ -131,7 +142,7 @@ export function splitCompounds(g2p, known) {
           if (s && h.length - s.length >= 4 && isKnown(h.slice(0, -s.length)) && best(cap(s + tail), true)) continue;
           const rest = best(cap(tail), true);
           if (!rest) continue;
-          const c = {parts: [[h, link], ...rest.parts], links: rest.links + (rank ? 1 : 0), min: Math.min(h.length, rest.min)};
+          const c: Split = {parts: [[h, link], ...rest.parts], links: rest.links + (rank ? 1 : 0), min: Math.min(h.length, rest.min)};
           if (!out || c.parts.length < out.parts.length || (c.parts.length === out.parts.length &&
               (c.links < out.links || (c.links === out.links && c.min >= out.min)))) out = c;
         }
@@ -140,7 +151,7 @@ export function splitCompounds(g2p, known) {
     return out;
   }
   // -> [[part, link], ...] (one element: no split)
-  function split(w, au) {
+  function split(w: string, au: boolean): Part[] {
     const L = [...w];
     if (L.length < 8) return [[w, ""]];
     const e = entry(w, au);
@@ -152,7 +163,7 @@ export function splitCompounds(g2p, known) {
     }
     if (isKnown(w)) return [[w, ""]];                    // known, no entry: eSpeak NG already reads it right
     // -er of a place (Mariahilfer, Landstraßer): the place, then the ending
-    if (/er$/.test(w)) for (const [stem, link] of [[w.slice(0, -2), "er"], [w.slice(0, -1), "r"]])
+    if (/er$/.test(w)) for (const [stem, link] of [[w.slice(0, -2), "er"], [w.slice(0, -1), "r"]] as Part[])
       if (stem.length >= 4 && (isKnown(stem) || best(stem, false))) return [[stem, link]];
     const b = best(w, false);
     if (b && b.parts.length === 2) return b.parts;
@@ -166,34 +177,34 @@ export function splitCompounds(g2p, known) {
     }
     return b ? b.parts : [[w, ""]];
   }
-  const LINK = {"": [], s: [["s", 0]], n: [["n", 0]], en: [["ə", 0], ["n", 0]], es: [["ə", 0], ["s", 0]], er: [["ɜ", 0]], r: []};
-  async function units(parts, au, word) {
-    const out = [];
+  const LINK: Record<string, Unit[]> = {"": [], s: [["s", 0]], n: [["n", 0]], en: [["ə", 0], ["n", 0]], es: [["ə", 0], ["s", 0]], er: [["ɜ", 0]], r: []};
+  async function units(parts: Part[], au: boolean, word: (w: string, au: boolean) => Promise<Unit[]>): Promise<Unit[][]> {
+    const out: Unit[][] = [];
     for (const [k, [part, link]] of parts.entries()) {
-      const u = (await word(k ? cap(part) : part, au)).map(([x, s]) => [x, k && s === 1 ? 2 : s]);
+      const u = (await word(k ? cap(part) : part, au)).map(([x, s]): Unit => [x, k && s === 1 ? 2 : s]);
       if (link === "r" && u.length && u[u.length - 1][0] === "ə") u[u.length - 1] = ["ɜ", 0];   // Landstraße + r
       if (link === "s" && u.length && u[u.length - 1][0] === "t") { u[u.length - 1] = ["ts", u[u.length - 1][1]]; out.push(u); continue; }   // Staat + s
       out.push([...u, ...LINK[link]]);
     }
     return out;
   }
-  g2p.words = async (piece, au = false) => {
+  g2p.words = async (piece: string, au = false) => {
     if (!au) return words(piece, au);
-    const out = [];
+    const out: Unit[][] = [];
     for (const w of piece.split(" ").filter(Boolean)) {
       // each part split again where it is itself a marked compound (Kaffeehaus|kultur -> Kaffee|haus|kultur)
-      const parts = split(w, au).flatMap(([part, link], k) => {
+      const parts = split(w, au).flatMap(([part, link], k): Part[] => {
         const sub = split(k ? cap(part) : part, au);
         if (sub.length < 2 && !sub[0][1]) return [[part, link]];
         if (link) sub[sub.length - 1] = [sub[sub.length - 1][0], link];
         return sub;
       });
       const split2 = parts.length > 1 || parts[0][1];
-      out.push(...(split2 ? (await units(parts, au, (x, a) => g2p.word(x, a))) : await words(w, au)));
+      out.push(...(split2 ? (await units(parts, au, (x: string, a: boolean) => g2p.word(x, a))) : await words(w, au)));
     }
     return out;
   };
-  g2p.word1 = async (w, au = false) => {                 // Hochdeutsch: one word, parts joined
+  g2p.word1 = async (w: string, au = false) => {                 // Hochdeutsch: one word, parts joined
     if (au || entry(w, au) || g2p.cache.has(w)) return word1(w, au);
     const parts = split(w, au);
     if (parts.length < 2 && !parts[0][1]) return word1(w, au);

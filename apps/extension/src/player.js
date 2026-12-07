@@ -1,5 +1,5 @@
-// Takes the place of web/player.js in the content script: the audio is made and played in the extension's host page
-// (host.js), where no page can block it and no click on the page is needed. Same interface as web/player.js; "audio"
+// Takes the place of web/src/player.ts in the content script: the audio is made and played in the extension's host page
+// (host.js), where no page can block it and no click on the page is needed. Same interface as web/src/player.ts; "audio"
 // is the {key, length} the host sent in place of the samples.
 
 import { send, listen } from "./shim.js";

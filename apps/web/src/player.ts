@@ -1,7 +1,16 @@
 // Gapless playback of audio pieces as they arrive (Web Audio, scheduled back to back).
 
+export interface EnqueueOptions { gap?: number; onStart?: () => void; onEnd?: () => void }
+
 export class Player {
-  constructor(sampleRate) {
+  sampleRate: number;
+  ctx: AudioContext | null;
+  next: number;
+  sources: Set<AudioBufferSourceNode>;
+  timers: Set<{time: number; fn: () => void}>;
+  poll: ReturnType<typeof setInterval> | null = null;
+
+  constructor(sampleRate: number) {
     this.sampleRate = sampleRate;
     this.ctx = null;
     this.next = 0;
@@ -10,17 +19,17 @@ export class Player {
   }
 
   /** Call from a click handler: browsers only start audio after a user gesture. */
-  unlock() {
+  unlock(): Promise<void> {
     if (!this.ctx) this.ctx = new AudioContext({sampleRate: this.sampleRate});
     return this.ctx.resume();
   }
 
   /** Plays audio (Float32Array) after everything already queued; gap: seconds of silence before it.
    *  onStart and onEnd fire when this piece starts and stops sounding. Returns the delay until it starts, in s. */
-  enqueue(audio, {gap = 0, onStart, onEnd} = {}) {
-    const ctx = this.ctx;
+  enqueue(audio: Float32Array, {gap = 0, onStart, onEnd}: EnqueueOptions = {}): number {
+    const ctx = this.ctx!;
     const buffer = ctx.createBuffer(1, audio.length, this.sampleRate);
-    buffer.copyToChannel(audio, 0);
+    buffer.copyToChannel(audio as Float32Array<ArrayBuffer>, 0);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
@@ -34,23 +43,24 @@ export class Player {
   }
 
   // Events follow the audio clock (polled), so they stay in step while playback is paused.
-  at(time, fn) {
+  at(time: number, fn: () => void): void {
     this.timers.add({time, fn});
     if (!this.poll) this.poll = setInterval(() => {
-      const now = this.ctx.currentTime;
+      const now = this.ctx!.currentTime;
       for (const event of this.timers) if (event.time <= now) { this.timers.delete(event); event.fn(); }
-      if (!this.timers.size) { clearInterval(this.poll); this.poll = null; }
+      if (!this.timers.size) { clearInterval(this.poll!); this.poll = null; }
     }, 40);
   }
 
-  get playing() { return !!this.ctx && this.next > this.ctx.currentTime; }
+  get playing(): boolean { return !!this.ctx && this.next > this.ctx.currentTime; }
 
   pause() { return this.ctx?.suspend(); }
   resume() { return this.ctx?.resume(); }
 
-  stop() {
+  stop(): void {
     for (const s of this.sources) { s.onended = null; try { s.stop(); } catch {} }
-    clearInterval(this.poll); this.poll = null;
+    if (this.poll) clearInterval(this.poll);
+    this.poll = null;
     this.sources.clear(); this.timers.clear();
     this.next = 0;
   }

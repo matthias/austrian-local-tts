@@ -5,8 +5,8 @@ const SPACE = /[\s﻿]+/gu;
 const SENTENCE_END = /(?:(?<=[.!?…])|(?<=[.!?…]["')\]“»]))\s+(?=["'(\[„»]?[A-ZÄÖÜ0-9])/u;
 const NOT_AN_END_DE = /(?:(?:^|(?<=[\s(]))(?:ca|bzw|usw|vgl|ggf|evtl|inkl|exkl|zzgl|bspw|sog|nr|str|tel|abs|hr|fr|dr|prof|st|mio|mrd|jh|jan|feb|mär|apr|jun|jul|aug|sep|sept|okt|nov|dez|[a-zäöü])|\d)\.$/iu;
 
-export function sentences(text) {
-  const parts = [];
+export function sentences(text: string): string[] {
+  const parts: string[] = [];
   let current = "";
   for (const piece of text.replace(SPACE, " ").trim().split(SENTENCE_END)) {
     current = current ? `${current} ${piece}` : piece;

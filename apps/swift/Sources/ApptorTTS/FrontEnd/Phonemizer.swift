@@ -105,7 +105,7 @@ final class Phonemizer {
 
     /// Voice.parts: sentences, then clauses, so that no piece exceeds the token limit. quickStart: a first sentence
     /// longer than 60 characters is also cut at its commas. A piece that cannot be pronounced is skipped.
-    /// ApptorModel.speak (core/js/apptor.js) for one sentence of the widget, after tts-reader.js speakable: dates, ordinals and Roman numerals as they are
+    /// ApptorModel.speak (core/src/apptor.ts) for one sentence of the widget, after tts-reader.ts speakable: dates, ordinals and Roman numerals as they are
     /// said, apptor's sentence split (no break after "3." before a lower-case word), then Voice.parts for each, the
     /// first with quickStart.
     func parts(_ text: String, austrian: Bool, quickStart: Bool = false) throws -> [Part] {

@@ -1,5 +1,5 @@
 {
-  "_": "word: apptor phones, stress mark on the stressed vowel; wins over the letters-to-phonemes model in both accents (tts-reader.js, ApptorTTS). Also matched in lower case, capitalised and upper case. Technical and English terms are read as they are said in German; names as Austrian news readers say them (Abascal, Huang).",
+  "_": "word: apptor phones, stress mark on the stressed vowel; wins over the letters-to-phonemes model in both accents (tts-reader.ts, ApptorTTS). Also matched in lower case, capitalised and upper case. Technical and English terms are read as they are said in German; names as Austrian news readers say them (Abascal, Huang).",
   "Melange": "m eː l ɔˈ ŋ ʃ",
   "Melangen": "m eː l ɔˈ ŋ ʃ ə n",
   "Legende": "l eː ɡ ɛˈ n d ə",

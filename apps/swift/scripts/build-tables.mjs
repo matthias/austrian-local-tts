@@ -3,7 +3,7 @@
 //
 //     node apps/swift/scripts/build-tables.mjs core/models/wiktionary-de.json core/models/leo-at.json --out apps/swift/Demo/Voice
 //
-// Writes <name>.aptb for each dictionary (its words as written; core/js/apptor.js loadApptor also files a lower-case word
+// Writes <name>.aptb for each dictionary (its words as written; core/src/apptor.ts loadApptor also files a lower-case word
 // under its capitalised spelling unless the dictionary lists that spelling: the library does that at lookup) and
 // known.aptb (every word of every dictionary in lower case, plus each dictionary's "_known" list: the words
 // splitCompounds treats as known). Run in Node, so lower case follows JavaScript exactly as in the browser.
@@ -67,7 +67,7 @@ for (const file of inputs) {
   const d = JSON.parse(readFileSync(file, "utf8"));
   const into = {};
   for (const w of (d._known || "").split(" ")) if (w) known.add(w.toLowerCase());
-  for (const [w, phones] of Object.entries(d)) if (!w.startsWith("_")) {   // core/js/apptor.js loadApptor
+  for (const [w, phones] of Object.entries(d)) if (!w.startsWith("_")) {   // core/src/apptor.ts loadApptor
     into[w] = phones; if (!d._fallback) known.add(w.toLowerCase());
   }
   write(join(out, basename(file).replace(/\.json$/, ".aptb")), Object.entries(into), (d._austrian ? 1 : 0) | (d._fallback ? 4 : 0));

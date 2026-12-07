@@ -1,0 +1,6 @@
+{
+  "//": "Node scripts (run with node, which strips the types): the web build and the reference for the parity test.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["apps/web/build.ts", "core/tests"]
+}
