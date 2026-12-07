@@ -240,9 +240,9 @@ $("go").onclick = async () => {
     log("lädt …");
     await sim.out.unlock();
     await vc.start({mic: mode === "mic"});
-    const kind = (o) => o?.constructor.name.replace(/^_/, "");
-    log(`bereit (VAD: ${kind(vc.vad) === "WorkerVad" ? "Silero im Worker" : kind(vc.vad)}, ` +
-      `Entscheider: ${kind(vc.decider) === "WorkerDecider" ? "flash-turn im Worker" : vc.decider ? kind(vc.decider) : "Pausen und Wortregeln"})`);
+    const i = vc.earInfo;
+    log(`bereit (Ohr: ${i.where === "worker" ? "im Worker" : "im Hauptthread"}, VAD: ${i.vad === "level" ? "Pegel" : i.vad}, ` +
+      `Entscheider: ${i.decider ?? "Pausen und Wortregeln"})`);
     if (mode === "sim") {
       await sim.prepare();
       sim.run();

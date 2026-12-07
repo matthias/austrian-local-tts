@@ -11,19 +11,20 @@
 // thinking model answers at once), system (the system prompt), voice (male | female), accent (0..1), speed (tempo, 1 normal),
 // barge (off: no interrupting by voice), vad (silero, the default, models/silero_vad.onnx | energy: a level detector on
 // the main thread), decider (flash-turn, the default: models/flash-turn/, 73 MB, ends a finished turn at the first pause;
-// off: pauses and word rules only); Silero and flash-turn run in ear-worker.js, base (folder with models/, vendor/, data/; default the
+// off: pauses and word rules only); the ear (Silero, flash-turn and the turn-taking) runs in ear-worker.js, base (folder with models/, vendor/, data/; default the
 // folder of this file), ep (webgpu | wasm | auto).
-// Properties: dialogue, recognizer, decider, vad (set before start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
+// Properties: dialogue, recognizer, decider, vad (set before start(); a page's own vad or decider keeps the ear on the
+// main thread), earInfo (where the ear runs, after start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
 // Methods: start({mic}) (from a click), stop(), send(text), interrupt(), hear(frame16k) (other audio than the mic).
 // Events: voice-chat-state, -user, -partial, -delta, -piece, -answer, -duck, -error (detail: as VoiceChatEvents).
 import { EnergyVad, LocalEar, VoiceChat, httpRecognizer, openAIDialogue,
-  type ChatState, type Decider, type Dialogue, type Recognizer, type Vad, type VoiceChatEvents } from "../../../core/src/voice-chat/index.ts";
+  type ChatState, type Decider, type Dialogue, type Ear, type Recognizer, type Vad, type VoiceChatEvents } from "../../../core/src/voice-chat/index.ts";
 import { Microphone } from "./mic.ts";
 import { PlayerOut, WorkerSpeaker } from "./tts-speaker.ts";
-import { EarWorker, WorkerDecider, WorkerVad } from "./ear-worker-client.ts";
+import { EarWorker, WorkerDecider, WorkerEar, WorkerVad } from "./ear-worker-client.ts";
 
 export * from "../../../core/src/voice-chat/index.ts";
-export { EarWorker, Microphone, PlayerOut, WorkerDecider, WorkerSpeaker, WorkerVad };
+export { EarWorker, Microphone, PlayerOut, WorkerDecider, WorkerEar, WorkerSpeaker, WorkerVad };
 
 const HERE = new URL("./", import.meta.url);
 const OFF = /^(off|false|0|no)$/i;
@@ -88,6 +89,8 @@ export class VoiceChatElement extends HTMLElement {
   mic: Microphone | null = null;
   vad: Vad | null = null;
   earWorker: EarWorker | null = null;
+  /** where the ear runs and with which models (after start): vad "Silero" | "level" | "page", decider "flash-turn" | "page" | null */
+  earInfo: {where: "worker" | "main"; vad: string; decider: string | null} | null = null;
   private root: ShadowRoot;
   private $: Record<string, HTMLElement> = {};
   private ready: Promise<VoiceChat> | null = null;
@@ -130,24 +133,33 @@ export class VoiceChatElement extends HTMLElement {
 
   private fail(message: string) { this.show(this.chat?.state ?? "off", message, true); }
 
-  /** Silero and flash-turn in ear-worker.js (unless the page set vad / decider itself or switched them off). A model that
-   *  does not load: a level detector instead of Silero, pauses and word rules instead of flash-turn. */
-  private async loadEar(): Promise<{vad: Vad; decider: Decider | null}> {
-    const wantVad = !this.vad && (this.getAttribute("vad") || "silero") !== "energy";
-    const wantDecider = !this.decider && !OFF.test(this.getAttribute("decider") || "");
-    let vad = this.vad, decider = this.decider;
-    if (wantVad || wantDecider) {
+  /** The ear in ear-worker.js: Silero, flash-turn and the state machine there, speech recognition answered here. A page
+   *  that set its own vad or decider (objects here) gets the ear here, with the worker's models for the rest. What
+   *  does not load: the level detector instead of Silero, pauses and word rules instead of flash-turn. */
+  private async makeEar(recognizer: Recognizer): Promise<Ear> {
+    const log = (m: string) => console.debug(m);
+    const wantSilero = (this.getAttribute("vad") || "silero") !== "energy" && !this.vad;
+    const wantTurn = !OFF.test(this.getAttribute("decider") || "") && !this.decider;
+    const here = !!(this.vad || this.decider);
+    let models = {vad: false, decider: false};
+    if (wantSilero || wantTurn || !here) {
       this.earWorker ??= new EarWorker(new URL("ear-worker.js", HERE));
-      try {
-        const loaded = await this.earWorker.load(this.base, {vad: wantVad, decider: wantDecider});
-        vad ??= loaded.vad; decider ??= loaded.decider;
-      } catch (e) {
-        console.warn("voice-chat: ear worker did not start:", e);
+      try { models = await this.earWorker.load(this.base, {vad: wantSilero, decider: wantTurn}); } catch (e) {
+        console.warn("voice-chat: ear worker did not start, the ear runs here:", e);
         this.earWorker.terminate(); this.earWorker = null;
       }
     }
-    if (!vad && wantVad) console.warn("voice-chat: Silero VAD not loaded, a level detector instead");
-    return {vad: vad ?? new EnergyVad(), decider};
+    if (wantSilero && !models.vad) console.warn("voice-chat: Silero VAD not loaded, a level detector instead");
+    const silero = wantSilero && models.vad, turn = wantTurn && models.decider;
+    if (!here && this.earWorker) {
+      this.earInfo = {where: "worker", vad: silero ? "Silero" : "level", decider: turn ? "flash-turn" : null};
+      return this.earWorker.startEar(recognizer, {vad: silero ? "silero" : "energy", decider: turn, log});
+    }
+    const vad = this.vad ?? (silero ? new WorkerVad(this.earWorker!) : new EnergyVad());
+    const decider = this.decider ?? (turn ? new WorkerDecider(this.earWorker!) : null);
+    this.earInfo = {where: "main", vad: this.vad ? "page" : silero ? "Silero" : "level",
+      decider: this.decider ? "page" : turn ? "flash-turn" : null};
+    return new LocalEar({vad, recognizer, decider, log});
   }
 
   /** Loads the voice and the VAD and makes the VoiceChat (once). */
@@ -167,12 +179,9 @@ export class VoiceChatElement extends HTMLElement {
         accent: this.hasAttribute("accent") ? Number(this.getAttribute("accent")) : 1,
       };
       this.speaker.onstatus = (s) => this.show("loading", s.progress != null ? `${s.text} ${Math.round(s.progress * 100)} %` : s.text);
-      const [{vad, decider}] = await Promise.all([this.loadEar(),
-        this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto"})]);
-      this.vad = vad;
-      this.decider = decider;
       const recognizer: Recognizer = this.recognizer ?? {transcribe: () => Promise.reject(new Error(T.noAsr))};
-      const ear = new LocalEar({vad, recognizer, decider: this.decider, log: (m) => console.debug(m)});
+      const [ear] = await Promise.all([this.makeEar(recognizer),
+        this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto"})]);
       const chat = new VoiceChat({ear, dialogue, speaker: this.speaker, out: this.out, barge: !OFF.test(this.getAttribute("barge") || "")});
       this.wire(chat);
       this.chat = chat;
