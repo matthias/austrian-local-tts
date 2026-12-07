@@ -9,16 +9,18 @@
 // Attributes: llm, model (an OpenAI-compatible /chat/completions stream), asr, asr-model (an OpenAI-compatible
 // /audio/transcriptions), llm-extra (JSON merged into every LLM request, e.g. {"reasoning_effort": "none"} so a
 // thinking model answers at once), system (the system prompt), voice (male | female), accent (0..1), speed (tempo, 1 normal),
-// barge (off: no interrupting by voice), vad (silero | energy), base (folder with models/, vendor/, data/; default the
+// barge (off: no interrupting by voice), vad (silero | energy), decider (flash-turn, the default: models/flash-turn/,
+// 73 MB, ends a finished turn at the first pause; off: pauses and word rules only), base (folder with models/, vendor/, data/; default the
 // folder of this file), ep (webgpu | wasm | auto).
 // Properties: dialogue, recognizer, decider (set before start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
 // Methods: start({mic}) (from a click), stop(), send(text), interrupt(), hear(frame16k) (other audio than the mic).
 // Events: voice-chat-state, -user, -partial, -delta, -piece, -answer, -duck, -error (detail: as VoiceChatEvents).
-import { EnergyVad, LocalEar, SileroVad, VoiceChat, httpRecognizer, openAIDialogue,
+import { EnergyVad, FlashTurn, LocalEar, SileroVad, VoiceChat, httpRecognizer, openAIDialogue, type TokenizerJson,
   type ChatState, type Decider, type Dialogue, type Recognizer, type Vad, type VoiceChatEvents } from "../../../core/src/voice-chat/index.ts";
 import type { Ort } from "../../../core/src/apptor.ts";
 import { Microphone } from "./mic.ts";
 import { PlayerOut, WorkerSpeaker } from "./tts-speaker.ts";
+import { CACHE } from "./tts-cache.ts";
 
 export * from "../../../core/src/voice-chat/index.ts";
 export { Microphone, PlayerOut, WorkerSpeaker };
@@ -127,17 +129,47 @@ export class VoiceChatElement extends HTMLElement {
 
   private fail(message: string) { this.show(this.chat?.state ?? "off", message, true); }
 
-  private async loadVad(): Promise<Vad> {
-    if ((this.getAttribute("vad") || "silero") === "energy") return new EnergyVad();
-    try {
+  private ortModule: Promise<Ort> | null = null;
+  /** ONNX Runtime on the main thread, for Silero and flash-turn (the voice has its own in the worker). */
+  private ort(): Promise<Ort> {
+    return this.ortModule ??= (async () => {
       const ort = await import(new URL("vendor/ort.wasm.min.mjs", this.base).href) as Ort;
       ort.env.wasm.wasmPaths = new URL("vendor/", this.base).href;
       ort.env.wasm.numThreads = 1;
-      const bytes = await fetch(new URL("models/silero_vad.onnx", this.base)).then((r) => {
-        if (!r.ok) throw new Error(`models/silero_vad.onnx: HTTP ${r.status}`);
-        return r.arrayBuffer();
-      });
-      return await SileroVad.load(ort, bytes);
+      ort.env.logLevel = "error";
+      return ort;
+    })();
+  }
+
+  /** A file under base, through the voice's cache (a second visit needs no network). */
+  private async file(path: string): Promise<ArrayBuffer> {
+    const url = new URL(path, this.base).href;
+    const store = await caches.open(CACHE).catch(() => null);
+    const hit = await store?.match(url);
+    if (hit) return hit.arrayBuffer();
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    store?.put(url, new Response(bytes.slice(0))).catch(() => {});
+    return bytes;
+  }
+
+  private async loadDecider(): Promise<Decider | null> {
+    if (this.decider || OFF.test(this.getAttribute("decider") || "")) return this.decider;
+    try {
+      const [ort, model, tokenizer] = await Promise.all([this.ort(), this.file("models/flash-turn/flash-turn.onnx"),
+        this.file("models/flash-turn/tokenizer.json").then((b) => JSON.parse(new TextDecoder().decode(b)) as TokenizerJson)]);
+      return await FlashTurn.load(ort, model, tokenizer);
+    } catch (e) {
+      console.warn("voice-chat: flash-turn not loaded, pauses and word rules instead:", e);
+      return null;
+    }
+  }
+
+  private async loadVad(): Promise<Vad> {
+    if ((this.getAttribute("vad") || "silero") === "energy") return new EnergyVad();
+    try {
+      return await SileroVad.load(await this.ort(), await this.file("models/silero_vad.onnx"));
     } catch (e) {
       console.warn("voice-chat: Silero VAD not loaded, a level detector instead:", e);
       return new EnergyVad();
@@ -161,8 +193,10 @@ export class VoiceChatElement extends HTMLElement {
         accent: this.hasAttribute("accent") ? Number(this.getAttribute("accent")) : 1,
       };
       this.speaker.onstatus = (s) => this.show("loading", s.progress != null ? `${s.text} ${Math.round(s.progress * 100)} %` : s.text);
-      const [vad] = await Promise.all([this.loadVad(), this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto"})]);
+      const [vad, decider] = await Promise.all([this.loadVad(), this.loadDecider(),
+        this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto"})]);
       this.vad = vad;
+      this.decider = decider;
       const recognizer: Recognizer = this.recognizer ?? {transcribe: () => Promise.reject(new Error(T.noAsr))};
       const ear = new LocalEar({vad, recognizer, decider: this.decider, log: (m) => console.debug(m)});
       const chat = new VoiceChat({ear, dialogue, speaker: this.speaker, out: this.out, barge: !OFF.test(this.getAttribute("barge") || "")});

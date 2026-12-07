@@ -56,6 +56,7 @@
       <h3>Eingabe</h3>
       <label><input type="radio" name="inp" value="sim" checked> Testsprecher (ohne Mikrofon)</label>
       <label><input type="radio" name="inp" value="mic"> Mikrofon</label>
+      <label><input type="checkbox" id="turn" checked> flash-turn als Entscheider (73 MB; aus: 1,1 s Stille beendet den Satz)</label>
       <label>Spracherkennung (OpenAI-kompatibel, für das Mikrofon)
         <input type="url" id="asr" placeholder="z. B. http://localhost:8090/v1"></label>
       <button class="main" id="go">Gespräch beginnen</button>
@@ -66,7 +67,7 @@
       <small>Spricht mit der Frauenstimme in den Eingang des Gesprächs; die Spracherkennung kennt den Satz (ein Testgerüst).</small>
       <div id="lines"></div>
       <button class="main" id="play" disabled>Ablauf abspielen</button>
-      <small>Frage → „Mhm.“ während der Antwort (weiter) → Unterbrechung → Dank.</small>
+      <small>Frage → „Mhm.“ während der Antwort (weiter) → Unterbrechung → ein Satz mit 1,4 s Pause in der Mitte → Dank.</small>
     </div>
   </aside>
 </main>
@@ -91,6 +92,7 @@ const REPLIES = [
     "Danach passt ein Museum, viele haben auch am Sonntag offen, etwa das Kunsthistorische Museum. " +
     "Am Nachmittag setzt man sich in ein Kaffeehaus, bestellt eine Melange und ein Stück Apfelstrudel und liest in Ruhe die Zeitung. " +
     "Und wer am Abend noch Kraft hat, geht auf einen Spritzer zum Heurigen nach Grinzing."],
+  [/graz|schirm/i, "Für Graz kann ich das Wetter hier nicht nachschauen. Ein kleiner Schirm im Auto schadet aber nie."],
   [/wetter|regen|morgen/i, "Das Wetter kann ich in diesem Demo nicht nachschauen, dafür bräuchte ich ein echtes Sprachmodell mit Wetterdaten. " +
     "Aber ein Regenschirm im Rucksack schadet in Wien selten."],
   [/danke|passt|tschüss|baba/i, "Gern geschehen! Einen schönen Tag noch, und baba!"],
@@ -114,24 +116,33 @@ const LINES = [
   "Grüß Gott! Was kann man an einem Sonntag in Wien unternehmen?",
   "Mhm.",
   "Moment, warte kurz. Wie wird das Wetter morgen?",
+  "Wenn ich morgen nach Graz fahre, | brauche ich dann einen Schirm?",   // | : 1.4 s pause
   "Danke, das passt.",
 ];
+const GAP = 1.4;
+const shown = (line) => line.replace(" | ", " ");
 const sim = {
-  audio: new Map(),     // line -> {a16: Float32Array, a24: Float32Array}
-  current: null,        // {text, a16, pos}
+  audio: new Map(),     // line -> {a16: Float32Array, a24: Float32Array, parts: [{words, end}]} (end: sample at 16 kHz)
+  current: null,        // {text, a16, parts, pos}
+  endedAt: 0,           // when the last line's audio was through
   last: null,
   out: new PlayerOut(),
   timer: 0,
   async prepare() {
-    for (const text of LINES) {
-      const parts = [];
-      for await (const a of vc.speaker.speakWith(text, {voice: 0, speed: 1, accent: 1})) parts.push(a);
-      const a24 = new Float32Array(parts.reduce((n, p) => n + p.length + 2400, 0));
+    for (const line of LINES) {
+      const chunks = [], parts = [];
+      let samples = 0;
+      for (const [i, text] of line.split(" | ").entries()) {
+        if (i) { chunks.push(new Float32Array(Math.round(GAP * 24000))); samples += GAP * 24000; }
+        for await (const a of vc.speaker.speakWith(text, {voice: 0, speed: 1, accent: 1})) { chunks.push(a, new Float32Array(2400)); samples += a.length + 2400; }
+        parts.push({words: text.split(" "), end: Math.floor(samples * 2 / 3)});
+      }
+      const a24 = new Float32Array(chunks.reduce((n, p) => n + p.length, 0));
       let o = 0;
-      for (const p of parts) { a24.set(p, o); o += p.length + 2400; }
+      for (const p of chunks) { a24.set(p, o); o += p.length; }
       const a16 = new Float32Array(Math.floor(a24.length * 2 / 3));   // 24 kHz -> 16 kHz, linear
       for (let i = 0; i < a16.length; i++) { const x = i * 1.5, k = Math.floor(x), f = x - k; a16[i] = a24[k] * (1 - f) + (a24[k + 1] ?? 0) * f; }
-      this.audio.set(text, {a16, a24});
+      this.audio.set(line, {a16, a24, parts});
     }
   },
   // the "microphone": 32 ms frames at real time, the line being said or a quiet room
@@ -147,7 +158,7 @@ const sim = {
           const c = this.current;
           frame.set(c.a16.subarray(c.pos, c.pos + 512));
           c.pos += 512;
-          if (c.pos >= c.a16.length) this.current = null;
+          if (c.pos >= c.a16.length) { this.current = null; this.endedAt = performance.now(); }
         }
         vc.hear(frame);
       }
@@ -155,27 +166,32 @@ const sim = {
   },
   say(text) {
     const a = this.audio.get(text);
-    log(`Testsprecher: „${text}“`, "user");
-    this.current = this.last = {text, a16: a.a16, pos: 0};
+    log(`Testsprecher: „${shown(text)}“`, "user");
+    this.current = this.last = {text, a16: a.a16, parts: a.parts, pos: 0};
     this.out.play(a.a24, 24000);   // to hear it too
   },
-  // the recognizer knows the line; it gets the part of it the audio covers (0.4 s pre-roll left out)
+  // the recognizer knows the line; it gets the words said so far (the samples of the line already fed in), part by part
   recognizer: {
     async transcribe(audio, {fast}) {
-      await sleep(fast ? 60 : 120);
       const u = sim.last;
       if (!u) return {text: ""};
-      const covered = Math.min(1, (audio.length - 0.4 * 16000) / u.a16.length);
-      const words = u.text.split(" ");
-      const n = covered > 0.85 ? words.length : Math.max(0, Math.round(words.length * covered));
-      return {text: words.slice(0, n).join(" ")};
+      const covered = u.pos;
+      await sleep(fast ? 60 : 120);
+      const words = [];
+      let start = 0;
+      for (const p of u.parts) {
+        const f = (covered - start) / (p.end - start);
+        words.push(...p.words.slice(0, f > 0.85 ? p.words.length : Math.max(0, Math.round(p.words.length * f))));
+        start = p.end;
+      }
+      return {text: words.join(" ")};
     },
   },
 };
 
 for (const text of LINES) {
   const b = document.createElement("button");
-  b.textContent = text; b.disabled = true; b.dataset.line = text;
+  b.textContent = shown(text); b.disabled = true; b.dataset.line = text;
   b.onclick = () => sim.say(text);
   $("lines").append(b);
 }
@@ -188,7 +204,8 @@ const until = (pred, ms = 30000) => new Promise((resolve, reject) => {
 });
 vc.addEventListener("voice-chat-state", (e) => log(`Zustand: ${e.detail.state}`));
 vc.addEventListener("voice-chat-duck", (e) => log(e.detail.on ? "Ohr: Stimme beim Sprechen → leiser" : "Ohr: weiter (volle Lautstärke)", "ear"));
-vc.addEventListener("voice-chat-user", (e) => log(`Mensch fertig: „${e.detail.text}“`, "user"));
+vc.addEventListener("voice-chat-user", (e) => log(`Mensch fertig: „${e.detail.text}“` +
+  (sim.endedAt && !sim.current ? ` (nach ${((performance.now() - sim.endedAt) / 1000).toFixed(2)} s Stille)` : ""), "user"));
 vc.addEventListener("voice-chat-piece", (e) => log(`spricht: „${e.detail.text}“`));
 vc.addEventListener("voice-chat-answer", (e) => log(e.detail.interrupted ? `unterbrochen nach: „${e.detail.heard}“` : "Antwort fertig", e.detail.interrupted ? "ear" : ""));
 vc.addEventListener("voice-chat-error", (e) => log(`Fehler: ${e.detail.message}`, "err"));
@@ -214,12 +231,13 @@ $("go").onclick = async () => {
     if ($("nothink").checked) vc.setAttribute("llm-extra", JSON.stringify({reasoning_effort: "none"}));
   }
   if (mode === "sim") vc.recognizer = sim.recognizer;
+  if (!$("turn").checked) vc.setAttribute("decider", "off");
   else if ($("asr").value) vc.setAttribute("asr", $("asr").value);
   try {
     log("lädt …");
     await sim.out.unlock();
     await vc.start({mic: mode === "mic"});
-    log(`bereit (VAD: ${vc.vad.constructor.name})`);
+    log(`bereit (VAD: ${vc.vad.constructor.name.replace(/^_/, "")}, Entscheider: ${vc.decider ? "flash-turn" : "Pausen und Wortregeln"})`);
     if (mode === "sim") {
       await sim.prepare();
       sim.run();
@@ -240,8 +258,10 @@ $("play").onclick = async () => {
     await sleep(3500);
     sim.say(LINES[2]);          // an interruption: it stops, listens on, answers the new question
     await until(() => chat.history.at(-1)?.role === "assistant" && chat.state === "listening" && chat.history.length >= 4, 60000);
-    sim.say(LINES[3]);
+    sim.say(LINES[3]);          // a pause in the middle: flash-turn waits, the 1.1 s rule would answer "dann"
     await until(() => chat.history.length >= 6 && chat.state === "listening", 60000);
+    sim.say(LINES[4]);
+    await until(() => chat.history.length >= 8 && chat.state === "listening", 60000);
     log("Ablauf fertig");
     window.vcHistory = chat.history;
   } catch (e) { log(`Ablauf: ${e.message}`, "err"); }

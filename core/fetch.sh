@@ -7,6 +7,8 @@
 #   vendor/apptor/   apptor-tts.js (its front end and synthesis, Apache-2.0) and its LICENSE
 #   models/silero_vad.onnx  Silero VAD v5.1.2 (MIT, snakers4/silero-vad): voice activity for the voice chat
 #                    (core/src/voice-chat/vad.ts), with its LICENSE as models/LICENSE-silero-vad.txt
+#   models/flash-turn/  flash-turn (Apache-2.0, apptor/flash-turn on Hugging Face, 73 MB): the voice chat's decider
+#                    (core/src/voice-chat/flash-turn.ts), pinned to the revision this repo was tested with
 #   models/*.json    pronunciation dictionaries from this repo's release "dictionaries-1" (built by core/dictionaries/; licences
 #                    in the release notes and NOTICE): anglicisms-de, en-cmudict, leo-at (loaded by default, 3.9 MB),
 #                    wiktionary-de (27.7 MB, only with the dictionary attribute)
@@ -33,5 +35,8 @@ curl -sfL -o models/LICENSE-cmudict.txt $DICT/LICENSE-cmudict.txt
 SILERO=https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2
 curl -sfL -o models/silero_vad.onnx $SILERO/src/silero_vad/data/silero_vad.onnx
 curl -sfL -o models/LICENSE-silero-vad.txt $SILERO/LICENSE
+mkdir -p models/flash-turn
+TURN=https://huggingface.co/apptor/flash-turn/resolve/89370d96c292426427e3b1ea7dba5a0817a66123
+for f in flash-turn.onnx flash-turn.json tokenizer.json LICENSE; do curl -sfL -o models/flash-turn/$f $TURN/$f; done
 python3 manifest.py
 du -sh models vendor

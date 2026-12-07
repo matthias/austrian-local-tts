@@ -74,6 +74,7 @@ they run in a browser, a worker or Node.
 |---|---|
 | `ear.ts` | `LocalEar`: a port of flash-voice's ear (pre-roll, pause check, decider, duck / resume / barge, echo and backchannel checks, generation counter). `RemoteEar`: the same interface over flash-voice's `WS /api/ear` protocol, for a host that runs the ear on a server |
 | `vad.ts` | `Vad` interface; `SileroVad` (Silero VAD v5, MIT, `models/silero_vad.onnx` from `core/fetch.sh`, ONNX Runtime passed in); `EnergyVad` (no model, a level over an adaptive noise floor) |
+| `flash-turn.ts` | `FlashTurn`: flash-voice's default decider, [flash-turn](https://huggingface.co/apptor/flash-turn) (Apache-2.0, 73 MB ONNX int8, `models/flash-turn/` from `core/fetch.sh`), with a port of the BERT WordPiece tokenizer its `tokenizer.json` describes. Token ids are the same as Hugging Face tokenizers' on 37 test pairs (umlauts, CJK, emoji, control characters, 120-letter words, truncation of both parts); the logits differ by up to 0.55 from native ONNX Runtime (int8 kernels), no decision changed |
 | `splitter.ts` | `Splitter` and `clean`: a port of flash-voice's speech.py (streamed text → pieces to speak) |
 | `chat.ts` | `VoiceChat`: ear events → dialogue → splitter → speaker → audio out; barge-in stops all of them. The history keeps only what was heard of an interrupted answer |
 | `backends.ts` | `openAIDialogue` (any OpenAI-compatible `/chat/completions` stream: Ollama, LM Studio, llama.cpp, OpenAI, a host's own proxy) and `httpRecognizer` (OpenAI-compatible `/audio/transcriptions`: flash-voice lite, whisper.cpp server, OpenAI) |
@@ -84,10 +85,17 @@ The interfaces a host fills in:
 |---|---|---|
 | `Recognizer` | `transcribe(audio16k, {fast, lang, signal}) → {text, lang}` | `httpRecognizer` |
 | `Dialogue` | `reply(history, {signal, lang}) → AsyncIterable<string>` (text deltas) | `openAIDialogue`; the wizards app plugs in its own |
-| `Decider` | `finished(text, lang)`, `barge(said, text, lang)`; optional | rules only (no decider) |
+| `Decider` | `finished(text, lang)`, `barge(said, text, lang)`; optional | `FlashTurn` |
 | `Speaker` | `speak(text, {signal}) → AsyncIterable<Float32Array>` | `apps/web`: the TTS worker |
 | `AudioOut` | `play(audio, rate, onStart)`, `stop()`, `duck(on)`, `idle()` | `apps/web`: `Player` with a gain node |
 | `Ear` | `push(frame)`, `setMode`, `said`, events | `LocalEar`, `RemoteEar` (the transport seam) |
 
 `apps/web/src/voice-chat.ts` wraps it as `<voice-chat>`: microphone (`mic.ts`, AudioWorklet to 16 kHz), the TTS worker
-as `Speaker`, `Player` as `AudioOut`, Silero on the main thread. Demo: `apps/web/voice-chat-test.html`.
+as `Speaker`, `Player` as `AudioOut`, Silero and flash-turn on the main thread (ONNX Runtime WASM, one thread). Demo:
+`apps/web/voice-chat-test.html`.
+
+With flash-turn the demo's questions end after 0.46–0.56 s of silence (without: ~1 s), and a sentence with a 1.4 s
+pause in the middle ("Wenn ich morgen nach Graz fahre, | brauche ich dann einen Schirm?") is held at the pause ("not
+finished") and answered 0.52 s after its end; without it, the first half is answered and the second half interrupts
+that answer. In WASM one question took 60–140 ms (native ONNX Runtime: ~18 ms) on a heavily loaded machine; short
+closings such as "Danke, das passt." score as not finished (0.37, also natively), so they end at the 1.8 s cap.
