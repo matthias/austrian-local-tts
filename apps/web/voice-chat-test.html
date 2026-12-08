@@ -58,7 +58,7 @@
       <label><input type="radio" name="inp" value="mic"> Mikrofon</label>
       <label><input type="checkbox" id="turn" checked> flash-turn als Entscheider (73 MB; aus: 1,1 s Stille beendet den Satz)</label>
       <label>Spracherkennung (OpenAI-kompatibel, für das Mikrofon)
-        <input type="url" id="asr" placeholder="z. B. http://localhost:8090/v1"></label>
+        <input type="url" id="asr" placeholder="leer: /v1 dieses Servers (tools/serve.py → :8090)"></label>
       <button class="main" id="go">Gespräch beginnen</button>
       <small>Das Starten lädt die Stimme (beim ersten Mal ~100 MB in den Cache).</small>
     </div>
@@ -235,7 +235,8 @@ $("go").onclick = async () => {
   }
   if (mode === "sim") vc.recognizer = sim.recognizer;
   if (!$("turn").checked) vc.setAttribute("decider", "off");
-  else if ($("asr").value) vc.setAttribute("asr", $("asr").value);
+  // empty: this server's /v1 (tools/serve.py passes it on to flash-voice lite on :8090, so no CORS is needed)
+  if (mode === "mic") vc.setAttribute("asr", $("asr").value || new URL("/v1", location.href).href);
   try {
     log("lädt …");
     await sim.out.unlock();
