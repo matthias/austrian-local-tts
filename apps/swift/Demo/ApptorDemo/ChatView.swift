@@ -14,14 +14,46 @@ struct ChatLine: Identifiable, Equatable {
     var interrupted = false
 }
 
+/// Who the assistant is and what it can do, then the rules for spoken answers (ChatPrompt), the date and the text open in
+/// the reader. Facts only, no examples: the small model repeats examples and parrots its instructions, so
+/// no "only when asked" (it says that too). The style rules (Hochdeutsch) come first: after "Austrian" it wrote dialect.
+enum DemoPrompt {
+    static func make(voice: DemoVoice, text: String) -> @Sendable (String) -> String {
+        let speaker = switch voice {
+        case .apptor(.male): "der männlichen Stimme von apptor-tiny-tts-at (von apptor), Hochdeutsch mit österreichischer Färbung"
+        case .apptor(.female): "der weiblichen Stimme von apptor-tiny-tts-at (von apptor), Hochdeutsch mit österreichischer Färbung"
+        case .system: "\(SystemVoice.best()?.name ?? "der Systemstimme"), der deutschen Stimme des Systems von Apple"
+        }
+        let date = Date().formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_AT")))
+        let shown = text.count > 4000 ? String(text.prefix(4000)) + " …" : text
+        let about = """
+        Du bist der Sprachassistent der App „Apptor Demo“. Du läufst ganz auf diesem Gerät, ohne Internet und ohne Server: \
+        deine Antworten schreibt das Sprachmodell von Apple auf dem Gerät, die Spracherkennung des Systems hört zu, und \
+        gesprochen werden sie mit \(speaker). Die App kann außerdem Texte vorlesen: Unter „Vorlesen“ wählt man Stimme, \
+        Tempo, Akzent, Melodie und Tonhöhe, und ein Tipp auf einen Satz liest dort weiter. Man kann dich jederzeit \
+        unterbrechen, indem man einfach spricht. Du kannst nicht im Internet suchen, keine Wecker oder Termine anlegen, \
+        keine Nachrichten schicken und keine anderen Apps bedienen. Allgemeine Fragen beantwortest du aus deinem Wissen. \
+        Stell dich nicht von selbst vor.
+        """
+        let context = "Heute ist \(date). In der App ist gerade dieser Text zum Vorlesen offen; Fragen zu diesem Text " +
+            "beantwortest du aus dem Text:\n\(shown)"
+        return { lang in lang == "en" ? ChatPrompt.en : ChatPrompt.de + " " + about + "\n\n" + context }
+    }
+}
+
 /// The screen for systems without the language model.
 struct ChatScreen: View {
     let tts: ApptorTTS
+    /// the reader's voice and settings (ContentView)
+    @Binding var voice: DemoVoice
+    @Binding var settings: VoiceSettings
+    /// the reader's text: the model can answer questions about it
+    var text: String
     var close: () -> Void
 
     var body: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            ChatView(tts: tts, close: close)
+            ChatView(tts: tts, voice: $voice, settings: $settings, text: text, close: close)
         } else {
             VStack(spacing: 12) {
                 Text("Das Gespräch braucht iOS 26 oder macOS 26: Sprachmodell und Spracherkennung kommen vom System.")
@@ -52,8 +84,17 @@ final class ChatModel: ObservableObject {
     private var tts: ApptorTTS?
 
     /// The parts of the chat: made once per voice (male, female).
-    func load(_ tts: ApptorTTS) async {
+    /// apptor's voice speaks with the reader's settings (accent, melody, pitch, tempo, Vocos); the system voice with
+    /// its tempo and pitch
+    private var settings = VoiceSettings()
+
+    private var text = ""
+
+    func load(_ tts: ApptorTTS, voice: DemoVoice, settings: VoiceSettings, text: String) async {
         self.tts = tts
+        self.voice = voice
+        self.settings = settings
+        self.text = text
         problem = nil
         if case let .unavailable(why) = AppleDialogue.state { problem = why; return }
         do {
@@ -69,7 +110,7 @@ final class ChatModel: ObservableObject {
             let decider: (any Decider)? = files.fileExists(atPath: turnDir.appendingPathComponent("flash-turn.onnx").path) ? try FlashTurn(folder: turnDir) : nil
             let audio = ChatAudio()
             let (events, continuation) = AsyncStream<ChatEvent>.makeStream()
-            let chat = VoiceChat(vad: vad, recognizer: recognizer, decider: decider, dialogue: AppleDialogue(),
+            let chat = VoiceChat(vad: vad, recognizer: recognizer, decider: decider, dialogue: AppleDialogue(instructions: DemoPrompt.make(voice: voice, text: text)),
                                  voice: chatVoice(tts), out: audio,
                                  onEvent: { continuation.yield($0) })
             self.chat = chat
@@ -135,16 +176,18 @@ final class ChatModel: ObservableObject {
 
     private func chatVoice(_ tts: ApptorTTS) -> any ChatVoice {
         switch voice {
-        case let .apptor(speaker): ApptorVoice(tts: tts, settings: VoiceSettings(speaker: speaker))
-        case .system: SystemChatVoice()
+        case let .apptor(speaker):
+            var s = settings
+            s.speaker = speaker
+            return ApptorVoice(tts: tts, settings: s)
+        case .system: return SystemChatVoice(settings: settings)
         }
     }
 
-    func setVoice(_ v: DemoVoice) async {
+    func setVoice(_ v: DemoVoice, settings: VoiceSettings) async {
         guard v != voice, let tts else { return }
-        voice = v
         await close()
-        await load(tts)
+        await load(tts, voice: v, settings: settings, text: text)
     }
 
     func close() async {
@@ -161,6 +204,9 @@ final class ChatModel: ObservableObject {
 @available(iOS 26.0, macOS 26.0, *)
 struct ChatView: View {
     let tts: ApptorTTS
+    @Binding var voice: DemoVoice
+    @Binding var settings: VoiceSettings
+    let text: String
     var close: () -> Void
     @StateObject private var model = ChatModel()
     @State private var typed = ""
@@ -233,7 +279,7 @@ struct ChatView: View {
             }
             .padding(12)
             HStack {
-                Picker("Stimme", selection: Binding(get: { model.voice }, set: { v in Task { await model.setVoice(v) } })) {
+                Picker("Stimme", selection: Binding(get: { model.voice }, set: { setVoice($0) })) {
                     ForEach(DemoVoice.all, id: \.self) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented).frame(maxWidth: 320)
@@ -242,7 +288,15 @@ struct ChatView: View {
             }
             .padding([.horizontal, .bottom], 12)
         }
-        .task { await model.load(tts) }
+        .task { await model.load(tts, voice: voice, settings: settings, text: text) }
+    }
+
+    /// as in the reader: apptor's other voice starts from its defaults (tempo and Vocos stay); back in the reader the
+    /// choice is kept
+    private func setVoice(_ v: DemoVoice) {
+        voice = v
+        if case let .apptor(speaker) = v { settings = VoiceSettings(speaker: speaker, speed: settings.speed, vocos: settings.vocos) }
+        Task { await model.setVoice(v, settings: settings) }
     }
 
     private func sendTyped() {

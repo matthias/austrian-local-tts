@@ -17,12 +17,17 @@ Nach einem Topfenstrudel geht es über die Mariahilferstraße zum Stephansdom. D
 struct ContentView: View {
     @StateObject private var voice = VoiceModel()
     @State private var chat = false
+    /// voice and settings: the same for reading and for the chat
+    @State private var voiceChoice = DemoVoice.apptor(.male)
+    @State private var settings = VoiceSettings()          // male, tempo 1,0×, as the web widget
+    /// the text to read; the chat knows it too
+    @State private var text = article
 
     var body: some View {
         Group {
             if let player = voice.player {
-                if chat { ChatScreen(tts: player.tts) { chat = false } }
-                else { ReaderView(player: player) { chat = true } }
+                if chat { ChatScreen(tts: player.tts, voice: $voiceChoice, settings: $settings, text: text) { chat = false } }
+                else { ReaderView(player: player, voice: $voiceChoice, settings: $settings, text: $text) { chat = true } }
             } else {
                 ProgressView(voice.status).padding()
             }
@@ -33,13 +38,13 @@ struct ContentView: View {
 
 struct ReaderView: View {
     @ObservedObject var player: SpeechPlayer
+    /// apptor male or female, or the system's voice (SystemVoice.swift)
+    @Binding var voice: DemoVoice
+    @Binding var settings: VoiceSettings
+    @Binding var text: String
     /// to the voice chat (ChatView.swift)
     var openChat: () -> Void = {}
-    @State private var text = article
     @State private var editing = false
-    @State private var settings = VoiceSettings()          // male, tempo 1,0×, as the web widget
-    /// apptor male or female, or the system's voice (SystemVoice.swift)
-    @State private var voice = DemoVoice.apptor(.male)
     @StateObject private var system = SystemReader()
 
     private var usesSystem: Bool { voice == .system }
