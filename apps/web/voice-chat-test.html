@@ -225,18 +225,27 @@ $("list").onclick = async () => {
     log(`${j.data.length} Modelle`);
   } catch (e) { log(`Modelle: ${e.message}`, "err"); }
 };
+// The element is set up from the form at once and on every change, so its own button (the microphone) starts the same
+// conversation as "Gespräch beginnen". It reads these on its first start.
+function configure() {
+  if (document.querySelector("input[name=dlg]:checked").value === "demo") vc.dialogue = demoDialogue;
+  else {
+    vc.dialogue = null;
+    vc.setAttribute("llm", $("llm").value); vc.setAttribute("model", $("model").value);
+    if ($("nothink").checked) vc.setAttribute("llm-extra", JSON.stringify({reasoning_effort: "none"}));
+    else vc.removeAttribute("llm-extra");
+  }
+  if ($("turn").checked) vc.removeAttribute("decider"); else vc.setAttribute("decider", "off");
+  // empty: this server's /v1 (tools/serve.py passes it on to flash-voice lite on :8090, so no CORS is needed)
+  vc.setAttribute("asr", $("asr").value || new URL("/v1", location.href).href);
+}
+configure();
+for (const t of ["change", "input"]) document.querySelector("aside").addEventListener(t, configure);
 $("go").onclick = async () => {
   $("go").disabled = true;
   const mode = document.querySelector("input[name=inp]:checked").value;
-  if (document.querySelector("input[name=dlg]:checked").value === "demo") vc.dialogue = demoDialogue;
-  else {
-    vc.setAttribute("llm", $("llm").value); vc.setAttribute("model", $("model").value);
-    if ($("nothink").checked) vc.setAttribute("llm-extra", JSON.stringify({reasoning_effort: "none"}));
-  }
+  configure();
   if (mode === "sim") vc.recognizer = sim.recognizer;
-  if (!$("turn").checked) vc.setAttribute("decider", "off");
-  // empty: this server's /v1 (tools/serve.py passes it on to flash-voice lite on :8090, so no CORS is needed)
-  if (mode === "mic") vc.setAttribute("asr", $("asr").value || new URL("/v1", location.href).href);
   try {
     log("lädt …");
     await sim.out.unlock();
