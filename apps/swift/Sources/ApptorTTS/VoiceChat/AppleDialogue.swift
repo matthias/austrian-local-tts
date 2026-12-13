@@ -31,6 +31,7 @@ public enum AppleModelState: Sendable, Equatable {
 public final class AppleDialogue: Dialogue, @unchecked Sendable {
     private let model = SystemLanguageModel.default
     private let instructions: @Sendable (String) -> String
+    private let context: (@Sendable (String) -> String?)?
     private let options: GenerationOptions
     /// the history is cut to about this many characters (the model's window is 8192 tokens, answer included)
     public let maxCharacters: Int
@@ -47,10 +48,15 @@ public final class AppleDialogue: Dialogue, @unchecked Sendable {
         }
     }
 
-    /// instructions: the system prompt for a language ("de", "en"); default ChatPrompt.
-    public init(instructions: @escaping @Sendable (String) -> String = ChatPrompt.text, temperature: Double? = nil,
+    /// instructions: the system prompt for a language ("de", "en"); default ChatPrompt. Keep it short: with more
+    /// facts in it the system's small model mixes them into every answer and stops calling tools.
+    /// context: for the person's last turn, text to give the model with it (e.g. a document the turn asks about); it
+    /// goes with this turn only, not into the history.
+    public init(instructions: @escaping @Sendable (String) -> String = ChatPrompt.text,
+                context: (@Sendable (String) -> String?)? = nil, temperature: Double? = nil,
                 maximumResponseTokens: Int? = 400, maxCharacters: Int = 9000) {
         self.instructions = instructions
+        self.context = context
         self.maxCharacters = maxCharacters
         options = GenerationOptions(temperature: temperature, maximumResponseTokens: maximumResponseTokens)
     }
@@ -100,9 +106,10 @@ public final class AppleDialogue: Dialogue, @unchecked Sendable {
                     let turns = self.fit(history, limit)
                     guard let last = turns.last, last.role == .user else { continuation.finish(); return }
                     let session = self.session(Array(turns.dropLast()), lang)
+                    let prompt = self.context?(last.content).map { last.content + "\n\n" + $0 } ?? last.content
                     var sent = ""
                     do {
-                        for try await snapshot in session.streamResponse(to: last.content, options: self.options) {
+                        for try await snapshot in session.streamResponse(to: prompt, options: self.options) {
                             let text = snapshot.content   // the answer so far
                             if text.hasPrefix(sent) { continuation.yield(String(text.dropFirst(sent.count))); sent = text }
                         }

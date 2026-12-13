@@ -14,30 +14,25 @@ struct ChatLine: Identifiable, Equatable {
     var interrupted = false
 }
 
-/// Who the assistant is and what it can do, then the rules for spoken answers (ChatPrompt), the date and the text open in
-/// the reader. Facts only, no examples: the small model repeats examples and parrots its instructions, so
-/// no "only when asked" (it says that too). The style rules (Hochdeutsch) come first: after "Austrian" it wrote dialect.
+/// What the model is told. Apple's small model takes long instructions badly: with the reader's text in them every
+/// answer turned to coffee houses, and with the app's description in them it answered "Wie heiße ich?" with its own
+/// name. So: the rules for spoken answers (ChatPrompt), one sentence on who it is and the date; the reader's text only
+/// with a turn that asks about it (`context`).
 enum DemoPrompt {
-    static func make(voice: DemoVoice, text: String) -> @Sendable (String) -> String {
-        let speaker = switch voice {
-        case .apptor(.male): "der männlichen Stimme von apptor-tiny-tts-at (von apptor), Hochdeutsch mit österreichischer Färbung"
-        case .apptor(.female): "der weiblichen Stimme von apptor-tiny-tts-at (von apptor), Hochdeutsch mit österreichischer Färbung"
-        case .system: "\(SystemVoice.best()?.name ?? "der Systemstimme"), der deutschen Stimme des Systems von Apple"
-        }
+    static func instructions() -> @Sendable (String) -> String {
         let date = Date().formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_AT")))
+        let de = ChatPrompt.de + " Du bist die Sprachassistenz der App Apptor Demo und läufst ganz auf diesem Gerät. Heute ist \(date)."
+        return { lang in lang == "en" ? ChatPrompt.en : de }
+    }
+
+    /// the reader's text, for a turn that mentions it
+    static func context(text: String) -> @Sendable (String) -> String? {
         let shown = text.count > 4000 ? String(text.prefix(4000)) + " …" : text
-        let about = """
-        Du bist der Sprachassistent der App „Apptor Demo“. Du läufst ganz auf diesem Gerät, ohne Internet und ohne Server: \
-        deine Antworten schreibt das Sprachmodell von Apple auf dem Gerät, die Spracherkennung des Systems hört zu, und \
-        gesprochen werden sie mit \(speaker). Die App kann außerdem Texte vorlesen: Unter „Vorlesen“ wählt man Stimme, \
-        Tempo, Akzent, Melodie und Tonhöhe, und ein Tipp auf einen Satz liest dort weiter. Man kann dich jederzeit \
-        unterbrechen, indem man einfach spricht. Du kannst nicht im Internet suchen, keine Wecker oder Termine anlegen, \
-        keine Nachrichten schicken und keine anderen Apps bedienen. Allgemeine Fragen beantwortest du aus deinem Wissen. \
-        Stell dich nicht von selbst vor.
-        """
-        let context = "Heute ist \(date). In der App ist gerade dieser Text zum Vorlesen offen; Fragen zu diesem Text " +
-            "beantwortest du aus dem Text:\n\(shown)"
-        return { lang in lang == "en" ? ChatPrompt.en : ChatPrompt.de + " " + about + "\n\n" + context }
+        return { turn in
+            let lower = turn.lowercased()
+            guard ["text", "artikel", "vorgelesen", "vorlesen"].contains(where: lower.contains) else { return nil }
+            return "Der Text, der in der App offen ist:\n" + shown
+        }
     }
 }
 
@@ -110,7 +105,7 @@ final class ChatModel: ObservableObject {
             let decider: (any Decider)? = files.fileExists(atPath: turnDir.appendingPathComponent("flash-turn.onnx").path) ? try FlashTurn(folder: turnDir) : nil
             let audio = ChatAudio()
             let (events, continuation) = AsyncStream<ChatEvent>.makeStream()
-            let chat = VoiceChat(vad: vad, recognizer: recognizer, decider: decider, dialogue: AppleDialogue(instructions: DemoPrompt.make(voice: voice, text: text)),
+            let chat = VoiceChat(vad: vad, recognizer: recognizer, decider: decider, dialogue: AppleDialogue(instructions: DemoPrompt.instructions(), context: DemoPrompt.context(text: text)),
                                  voice: chatVoice(tts), out: audio,
                                  onEvent: { continuation.yield($0) })
             self.chat = chat
