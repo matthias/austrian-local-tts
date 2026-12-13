@@ -1,4 +1,4 @@
-// apptor-chat: the voice chat on the command line, with the system's language model (Apple Intelligence), the system's
+// apptor-chat: the voice chat on the command line, with the system's language model (Apple Intelligence) or another, the system's
 // speech recognition and apptor's voice. With the microphone, or with a test speaker in place of the person: the other
 // voice speaks the questions into the ear, and what the loudspeaker would play goes into a WAV file.
 //
@@ -12,6 +12,9 @@
 // --barge TEXT            the test speaker says this into the answer to the --say before it, --barge-after seconds
 //                         (default 1.5) after the answer started to sound
 // --echo LEVEL            the test's microphone also hears the loudspeaker at this level (0.3: a laptop without echo cancellation)
+// --llm apple|gateway|lmstudio|URL  the language model: the system's (default), Gemini over the Vercel AI Gateway (key:
+//                         AI_GATEWAY_API_KEY), LM Studio's server on this computer, or another OpenAI-compatible server
+// --model NAME            the model there (gateway: google/gemini-3.5-flash-lite; a server: the first of its /models)
 // --asr apple|URL         speech recognition: the system's (default) or an OpenAI-compatible server (--asr-model NAME)
 // --locale de_AT          the language the system's recognition listens for
 // --decider DIR|none      flash-turn's folder (default: flash-turn in the voice folder, if it is there)
@@ -77,8 +80,26 @@ func run() async throws {
     say("voice loaded")
 
     // the language model
-    if case let .unavailable(why) = AppleDialogue.state { fail("the system's language model: \(why)") }
-    let dialogue = AppleDialogue()
+    let dialogue: any Dialogue
+    switch arg("--llm") ?? "apple" {
+    case "apple":
+        if case let .unavailable(why) = AppleDialogue.state { fail("the system's language model: \(why)") }
+        dialogue = AppleDialogue()
+    case "gateway":
+        guard let key = ProcessInfo.processInfo.environment["AI_GATEWAY_API_KEY"], !key.isEmpty else { fail("--llm gateway: AI_GATEWAY_API_KEY is not set") }
+        dialogue = arg("--model").map { OpenAIDialogue.gateway(key: key, model: $0) } ?? OpenAIDialogue.gateway(key: key)
+        say("language model: \(arg("--model") ?? "google/gemini-3.5-flash-lite") over the Vercel AI Gateway")
+    case let other:
+        let url = other == "lmstudio" ? OpenAIDialogue.lmStudio : URL(string: other)
+        guard let url else { fail("--llm: apple, gateway, lmstudio or a URL") }
+        let model: String
+        if let m = arg("--model") { model = m } else {
+            guard let first = try await OpenAIDialogue.models(url: url).first else { fail("\(url): no model; --model NAME") }
+            model = first
+        }
+        dialogue = OpenAIDialogue(url: url, model: model)
+        say("language model: \(model) at \(url.absoluteString)")
+    }
 
     // speech recognition
     let recognizer: any Recognizer

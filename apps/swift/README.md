@@ -136,6 +136,9 @@ flash-turn as turn decider, barge-in, echo check), the splitter and `VoiceChat`.
 
 - `AppleDialogue`: the system's language model (FoundationModels, Apple Intelligence), on the device. The prompt
   (`ChatPrompt`) asks for short spoken answers in standard German, never dialect.
+- `OpenAIDialogue`: any OpenAI-compatible `/chat/completions` stream, as `openAIDialogue` in the web: Gemini
+  (`google/gemini-3.5-flash-lite`, without reasoning) over the Vercel AI Gateway (`OpenAIDialogue.gateway(key:)`),
+  LM Studio's server (`OpenAIDialogue.lmStudio`, the model from `OpenAIDialogue.models(url:)`), Ollama, OpenAI.
 - `AppleRecognizer`: the system's speech recognition (`SpeechTranscriber`, de_AT), on the device.
 - `ChatAudio`: microphone and playback on one `AVAudioEngine`, with the system's echo cancellation.
 - `ApptorVoice`: apptor's voice reads the answers.
@@ -145,7 +148,10 @@ them the chat uses a level VAD and ends a turn after 1.1 s of silence.
 
 The demo's "Gespräch" screen runs the chat (microphone and speech recognition permissions). The demo also offers the
 system's German voice, Anna (Premium) when it is downloaded, next to apptor's two, for reading and in the chat
-(`Demo/ApptorDemo/SystemVoice.swift`).
+(`Demo/ApptorDemo/SystemVoice.swift`). Below the voices it picks the language model: Apple, Gemini or LM Studio. Gemini
+takes the key from `AI_GATEWAY_API_KEY` when the app is started from a shell, else asks for it once and keeps it in the
+keychain. LM Studio: its server at `http://127.0.0.1:1234/v1` (Developer, Start Server) or another address; the app lists
+its models.
 
 `apptor-chat` (macOS 26) runs the chat without a person: a test speaker (the other apptor voice) says the questions.
 
@@ -153,7 +159,8 @@ system's German voice, Anna (Premium) when it is downloaded, next to apptor's tw
 cd swift && swift run -c release apptor-chat --say "Was ist ein Fiaker?" --say "Und wie teuer ist eine Fahrt?" --out chat.wav --verbose
 ```
 
-`--mic`, `--type`, `--barge TEXT`, `--barge-after S`, `--echo LEVEL`, `--asr apple|URL`, `--decider DIR|none`,
+`--llm apple|gateway|lmstudio|URL` and `--model NAME` pick the language model (gateway: the key from
+`AI_GATEWAY_API_KEY`); with Gemini the voice started 1.1–1.7 s after a typed question. `--mic`, `--type`, `--barge TEXT`, `--barge-after S`, `--echo LEVEL`, `--asr apple|URL`, `--decider DIR|none`,
 `--vad FILE|energy`, `--voice male|female`. It prints the time from the end of each question to the voice; on this
 Mac it was 3.1–5.9 s, measured under heavy load (load average 135–300).
 

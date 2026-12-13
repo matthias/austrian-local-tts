@@ -1,10 +1,57 @@
 import ApptorTTS
 import AVFoundation
+import Security
 import SwiftUI
 
-// The voice chat: the person speaks, the system's language model answers, apptor's voice reads the answer, and the
-// person can interrupt. Everything runs on the device: turn-taking (ApptorTTS/VoiceChat), the system's speech
-// recognition (Speech) and language model (FoundationModels, Apple Intelligence), from iOS 26 / macOS 26 on.
+// The voice chat: the person speaks, a language model answers, apptor's voice reads the answer, and the person can
+// interrupt. Turn-taking (ApptorTTS/VoiceChat) and the system's speech recognition (Speech) run on the device, from
+// iOS 26 / macOS 26 on. The language model: the system's (FoundationModels, Apple Intelligence, on the device), Gemini
+// over the Vercel AI Gateway, or one in LM Studio (on this computer, or one in the network).
+
+/// Who answers.
+enum ChatBrain: String, CaseIterable, Identifiable {
+    case apple, gemini, lmStudio
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .apple: "Apple"
+        case .gemini: "Gemini"
+        case .lmStudio: "LM Studio"
+        }
+    }
+    /// what the model is told about where it runs
+    var whereItRuns: String {
+        switch self {
+        case .apple: "Du läufst ganz auf diesem Gerät."
+        case .gemini: "Du bist Gemini von Google und läufst im Internet; Spracherkennung und Stimme laufen auf dem Gerät."
+        case .lmStudio: "Du läufst in LM Studio auf einem Computer des Nutzers."
+        }
+    }
+}
+
+/// The key of the Vercel AI Gateway: from the environment (AI_GATEWAY_API_KEY, when started from a shell), else as
+/// typed into the app once, in the keychain. Never in the app's files.
+enum GatewayKey {
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Apptor Demo", kSecAttrAccount as String: "AI_GATEWAY_API_KEY"]
+    }
+    static var value: String? {
+        if let env = ProcessInfo.processInfo.environment["AI_GATEWAY_API_KEY"], !env.isEmpty { return env }
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    static func save(_ key: String) {
+        SecItemDelete(query as CFDictionary)
+        var q = query
+        q[kSecValueData as String] = Data(key.utf8)
+        SecItemAdd(q as CFDictionary, nil)
+    }
+    static func forget() { SecItemDelete(query as CFDictionary) }
+}
 
 struct ChatLine: Identifiable, Equatable {
     enum Who { case person, assistant }
@@ -19,9 +66,9 @@ struct ChatLine: Identifiable, Equatable {
 /// name. So: the rules for spoken answers (ChatPrompt), one sentence on who it is and the date; the reader's text only
 /// with a turn that asks about it (`context`).
 enum DemoPrompt {
-    static func instructions() -> @Sendable (String) -> String {
+    static func instructions(_ brain: ChatBrain) -> @Sendable (String) -> String {
         let date = Date().formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_AT")))
-        let de = ChatPrompt.de + " Du bist die Sprachassistenz der App Apptor Demo und läufst ganz auf diesem Gerät. Heute ist \(date)."
+        let de = ChatPrompt.de + " Du bist die Sprachassistenz der App Apptor Demo. \(brain.whereItRuns) Heute ist \(date)."
         return { lang in lang == "en" ? ChatPrompt.en : de }
     }
 
@@ -73,6 +120,12 @@ final class ChatModel: ObservableObject {
     @Published var ready = false
     @Published var setup = ""
     @Published var voice = DemoVoice.apptor(.male)
+    @Published var brain = ChatBrain(rawValue: UserDefaults.standard.string(forKey: "chatBrain") ?? "") ?? .apple
+    /// LM Studio's server and the model there; the models it offers
+    @Published var lmURL = UserDefaults.standard.string(forKey: "lmStudioURL") ?? OpenAIDialogue.lmStudio.absoluteString
+    @Published var lmModel = UserDefaults.standard.string(forKey: "lmStudioModel") ?? ""
+    @Published var lmModels: [String] = []
+    @Published var needsKey = false
 
     private var chat: VoiceChat?
     private var audio: ChatAudio?
@@ -91,7 +144,28 @@ final class ChatModel: ObservableObject {
         self.settings = settings
         self.text = text
         problem = nil
-        if case let .unavailable(why) = AppleDialogue.state { problem = why; return }
+        needsKey = false
+        let dialogue: any Dialogue
+        let instructions = DemoPrompt.instructions(brain), context = DemoPrompt.context(text: text)
+        switch brain {
+        case .apple:
+            if case let .unavailable(why) = AppleDialogue.state { problem = why; return }
+            dialogue = AppleDialogue(instructions: instructions, context: context)
+        case .gemini:
+            guard let key = GatewayKey.value else { needsKey = true; problem = "Für Gemini braucht die App den Schlüssel des Vercel AI Gateway."; return }
+            dialogue = OpenAIDialogue.gateway(key: key, instructions: instructions, context: context)
+        case .lmStudio:
+            guard let url = URL(string: lmURL) else { problem = "LM Studio: keine gültige Adresse."; return }
+            do { lmModels = try await OpenAIDialogue.models(url: url) } catch {
+                lmModels = []
+                problem = "LM Studio antwortet nicht unter \(lmURL): starte dort den Server (Developer, Start Server) und lade ein Modell."
+                return
+            }
+            if !lmModels.contains(lmModel) { lmModel = lmModels.first ?? "" }
+            guard !lmModel.isEmpty else { problem = "LM Studio hat kein Modell: lade eines in LM Studio."; return }
+            UserDefaults.standard.set(lmModel, forKey: "lmStudioModel")
+            dialogue = OpenAIDialogue(url: url, model: lmModel, instructions: instructions, context: context)
+        }
         do {
             let recognizer = try await AppleRecognizer(locale: Locale(identifier: "de_AT"))
             if await recognizer.assets() != .installed {
@@ -105,7 +179,7 @@ final class ChatModel: ObservableObject {
             let decider: (any Decider)? = files.fileExists(atPath: turnDir.appendingPathComponent("flash-turn.onnx").path) ? try FlashTurn(folder: turnDir) : nil
             let audio = ChatAudio()
             let (events, continuation) = AsyncStream<ChatEvent>.makeStream()
-            let chat = VoiceChat(vad: vad, recognizer: recognizer, decider: decider, dialogue: AppleDialogue(instructions: DemoPrompt.instructions(), context: DemoPrompt.context(text: text)),
+            let chat = VoiceChat(vad: vad, recognizer: recognizer, decider: decider, dialogue: dialogue,
                                  voice: chatVoice(tts), out: audio,
                                  onEvent: { continuation.yield($0) })
             self.chat = chat
@@ -179,6 +253,15 @@ final class ChatModel: ObservableObject {
         }
     }
 
+    /// another language model: the chat is made again (the conversation stays on the screen, the model starts afresh)
+    func reload() async {
+        guard let tts else { return }
+        UserDefaults.standard.set(brain.rawValue, forKey: "chatBrain")
+        UserDefaults.standard.set(lmURL, forKey: "lmStudioURL")
+        await close()
+        await load(tts, voice: voice, settings: settings, text: text)
+    }
+
     func setVoice(_ v: DemoVoice, settings: VoiceSettings) async {
         guard v != voice, let tts else { return }
         await close()
@@ -205,6 +288,7 @@ struct ChatView: View {
     var close: () -> Void
     @StateObject private var model = ChatModel()
     @State private var typed = ""
+    @State private var key = ""
 
     private var title: String {
         switch model.state {
@@ -277,9 +361,35 @@ struct ChatView: View {
                 Picker("Stimme", selection: Binding(get: { model.voice }, set: { setVoice($0) })) {
                     ForEach(DemoVoice.all, id: \.self) { Text($0.label).tag($0) }
                 }
-                .pickerStyle(.segmented).frame(maxWidth: 320)
-                Text("Sprachmodell und Spracherkennung des Systems, auf dem Gerät. \(model.setup)")
-                    .font(.caption).foregroundStyle(.secondary)
+                .pickerStyle(.segmented).fixedSize()
+                Text(credit).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding([.horizontal, .bottom], 12)
+            HStack {
+                Picker("Sprachmodell", selection: Binding(get: { model.brain }, set: { model.brain = $0; Task { await model.reload() } })) {
+                    ForEach(ChatBrain.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented).fixedSize()
+                switch model.brain {
+                case .apple: EmptyView()
+                case .gemini:
+                    if model.needsKey {
+                        SecureField("Schlüssel (AI_GATEWAY_API_KEY)", text: $key).textFieldStyle(.roundedBorder).onSubmit(saveKey)
+                        Button("Sichern", action: saveKey).disabled(key.isEmpty)
+                    } else {
+                        Button("Schlüssel vergessen") { GatewayKey.forget(); Task { await model.reload() } }.font(.caption)
+                    }
+                case .lmStudio:
+                    TextField("Adresse", text: $model.lmURL).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
+                        .onSubmit { Task { await model.reload() } }
+                    if !model.lmModels.isEmpty {
+                        Picker("Modell", selection: Binding(get: { model.lmModel }, set: { model.lmModel = $0; Task { await model.reload() } })) {
+                            ForEach(model.lmModels, id: \.self) { Text($0).tag($0) }
+                        }
+                        .frame(maxWidth: 260)
+                    }
+                    Button("Neu laden") { Task { await model.reload() } }
+                }
             }
             .padding([.horizontal, .bottom], 12)
         }
@@ -292,6 +402,23 @@ struct ChatView: View {
         voice = v
         if case let .apptor(speaker) = v { settings = VoiceSettings(speaker: speaker, speed: settings.speed, vocos: settings.vocos) }
         Task { await model.setVoice(v, settings: settings) }
+    }
+
+    private var credit: String {
+        let llm = switch model.brain {
+        case .apple: "Sprachmodell des Systems, auf dem Gerät"
+        case .gemini: "Gemini über das Vercel AI Gateway"
+        case .lmStudio: "LM Studio" + (model.lmModel.isEmpty ? "" : ": \(model.lmModel)")
+        }
+        return "\(llm); Spracherkennung des Systems. \(model.setup)"
+    }
+
+    private func saveKey() {
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty else { return }
+        GatewayKey.save(k)
+        key = ""
+        Task { await model.reload() }
     }
 
     private func sendTyped() {
