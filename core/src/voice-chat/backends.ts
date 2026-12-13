@@ -101,7 +101,9 @@ export interface HttpRecognizerOptions {
   url: string;
   model?: string;
   key?: string;
-  /** sent as "language" (else the server finds it) */
+  /** sent as "language"; else the ear's language of the call (its lang, "de" at first). A server that is not told the
+   *  language guesses it, and on short clips wrongly (Cohere Transcribe answers German in English), so it is always sent;
+   *  the language of the answer is then the one sent (servers that are told one still report "en"). */
   language?: string;
 }
 
@@ -112,12 +114,13 @@ export function httpRecognizer({url, model = "whisper-1", key, language}: HttpRe
       const form = new FormData();
       form.append("file", wav(audio), "speech.wav");
       form.append("model", model);
-      if (language) form.append("language", language);
+      const sent = language ?? lang;
+      if (sent) form.append("language", sent);
       const response = await fetch(url.replace(/\/$/, "") + "/audio/transcriptions", {
         method: "POST", body: form, headers: key ? {Authorization: `Bearer ${key}`} : {}});
       if (!response.ok) throw new Error(`speech recognition: HTTP ${response.status}`);
       const j = await response.json() as {text?: string; language?: string};
-      return {text: j.text ?? "", lang: j.language && j.language.length <= 3 ? j.language : lang};
+      return {text: j.text ?? "", lang: sent || (j.language && j.language.length <= 3 ? j.language : lang)};
     },
   };
 }
