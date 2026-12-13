@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>austrian-local-tts – Texte auf Österreichisch vorlesen, im Browser und auf dem Gerät</title>
-<meta name="description" content="Ein Vorlese-Knopf für Webseiten, eine Browser-Erweiterung und eine Swift-Bibliothek für iOS und macOS. Österreichisches Deutsch mit apptor-tiny-tts-at, ganz ohne Server.">
+<meta name="description" content="Ein Vorlese-Button für Webseiten, eine Browser-Erweiterung und eine Swift-Bibliothek für iOS und macOS. Österreichisches Deutsch mit apptor-tiny-tts-at, ganz ohne Server.">
 <script type="module" src="web/tts-reader.js"></script>
 <style>
   :root { --fg: #1d1d1f; --muted: #6e6e73; --bg: #fbfbf8; --panel: #fff; --line: #0000001a; --accent: #b3261e; color-scheme: light dark; }
@@ -44,7 +44,7 @@
 <main>
 <article>
   <h1>Texte auf Österreichisch vorlesen lassen</h1>
-  <p class="lead">Ein Vorlese-Knopf für Webseiten, eine Browser-Erweiterung und eine Bibliothek für iOS und macOS. Die Stimme läuft auf dem Gerät: kein Server, kein Konto, kein Text verlässt den Browser.</p>
+  <p class="lead">Ein Vorlese-Button für Webseiten, eine Browser-Erweiterung und eine Bibliothek für iOS und macOS. Die Stimme läuft auf dem Gerät: kein Server, kein Konto, kein Text verlässt den Browser.</p>
   <tts-reader selector="article" exclude=".cards, table"></tts-reader>
 
   <p>Drücken Sie auf „Vorlesen“, und diese Seite wird Satz für Satz gelesen. Beim ersten Mal lädt der Browser die Stimme, rund 80 Megabyte. Danach liegt sie im Cache, und das Vorlesen beginnt in einem Bruchteil einer Sekunde.</p>
@@ -61,7 +61,7 @@
   <p>Im Browser läuft das Modell mit ONNX Runtime Web, auf der Grafikkarte, wenn es eine gibt, sonst auf dem Prozessor. Auf iPhone, iPad und Mac rechnet dieselbe Datei mit ONNX Runtime, ohne Netz.</p>
 
   <h2 id="web">Auf einer Webseite</h2>
-  <p>Ein Modul und ein Element an der Stelle, wo der Knopf stehen soll. Das Attribut <code>selector</code> sagt, welcher Text gelesen wird.</p>
+  <p>Ein Modul und ein Element an der Stelle, wo der Button stehen soll. Das Attribut <code>selector</code> sagt, welcher Text gelesen wird.</p>
   <pre>&lt;script type="module" src="/tts/tts-reader.js"&gt;&lt;/script&gt;
 &lt;tts-reader selector="article" exclude=".ad, figure"&gt;&lt;/tts-reader&gt;</pre>
   <p>Wo kein Element eingefügt werden kann, etwa in einer Vorlage eines Redaktionssystems, reicht ein einziges Skript-Tag:</p>
@@ -69,10 +69,10 @@
   <p>Stimme, Tempo, Akzent, Sprachmelodie und Tonhöhe lassen sich einstellen. Wer liest, kann mit der Tabulatortaste von Absatz zu Absatz springen und mit einem Klick auf einen Absatz dort weiterlesen. Der gerade gelesene Satz wird markiert. Alle Attribute stehen in der Anleitung auf GitHub.</p>
 
   <h2 id="erweiterung">Als Browser-Erweiterung</h2>
-  <p>Die Erweiterung bringt den Knopf auf jede Seite, auch auf solche, die selbst keinen haben. Die Stimme ist in der Erweiterung enthalten und wird nicht für jede Seite neu geladen. Sie wird für Chrome, Firefox und Safari aus denselben Dateien gebaut.</p>
+  <p>Die Erweiterung bringt den Button auf jede Seite, auch auf solche, die selbst keinen haben. Die Stimme ist in der Erweiterung enthalten und wird nicht für jede Seite neu geladen. Sie wird für Chrome, Firefox und Safari aus denselben Dateien gebaut.</p>
 
   <h3>WordPress</h3>
-  <p>Für WordPress gibt es ein eigenes Plugin, das die Stimme in die eigene Website legt und den Knopf über die Einstellungen einbindet.</p>
+  <p>Für WordPress gibt es ein eigenes Plugin, das die Stimme in die eigene Website legt und den Button über die Einstellungen einbindet.</p>
 
   <h2 id="swift">Auf iPhone, iPad und Mac</h2>
   <p>Das Swift-Paket ApptorTTS liest Texte ohne Netz vor, mit demselben Text-Vorverarbeiter wie im Browser. Für unsere Testsätze bekommt das Modell auf beiden Wegen dieselben Laute. Eine Demo-App für iOS und macOS liegt bei.</p>
@@ -83,7 +83,7 @@ let player = SpeechPlayer(tts: tts)
 player.play("Eine Melange und einen Topfenstrudel, bitte.")</pre>
 
   <h2>Dank</h2>
-  <p>Dieses Projekt steht auf der Arbeit anderer. Die Stimme stammt von apptor, die Wörterbücher aus Wiktionary, dem CMU-Aussprachewörterbuch und dem österreichischen Lexikon „Leo“.</p>
+  <p>Dieses Projekt baut auf der Arbeit anderer auf. Die Stimme stammt von apptor, die Wörterbücher aus Wiktionary, dem CMU-Aussprachewörterbuch und dem österreichischen Lexikon „Leo“.</p>
   <table data-tts="off">
     <tr><th>Teil</th><th>Von</th><th>Lizenz</th></tr>
     <tr><td><a href="https://huggingface.co/apptor/apptor-tiny-tts-at">apptor-tiny-tts-at</a> v0.2: Stimme, Laut-Modell, <code>apptor-tts.js</code>, Vocos-Nachfilter (<a href="https://tiny-tts.apptor.at">ausprobieren</a>)</td><td><a href="https://apptor.at">apptor</a></td><td>Apache-2.0, Vocos MIT</td></tr>
@@ -98,7 +98,7 @@ player.play("Eine Melange und einen Topfenstrudel, bitte.")</pre>
     <tr><td>Dieser Code: Widget, Erweiterung, Swift-Paket</td><td><a href="https://github.com/matthias/austrian-local-tts">austrian-local-tts</a></td><td>Apache-2.0</td></tr>
   </table>
   <p>Die aus Wiktionary abgeleiteten Wörterbücher stehen unter CC BY-SA 4.0, alle Hinweise in der Datei <a href="https://github.com/matthias/austrian-local-tts/blob/main/NOTICE">NOTICE</a>.</p>
-  <p>Die Stimme ist synthetisch. Der Knopf sagt das auch: Während er liest, steht darunter „Synthetische Stimme“.</p>
+  <p>Die Stimme ist synthetisch. Das steht in den Einstellungen des Buttons und in der Grundeinstellung auch während des Lesens darunter („Synthetische Stimme“). Mit dem Attribut <code>note</code> zeigt der Button diese Zeile nur, solange er aktiv ist, oder gar nicht.</p>
 </article>
 </main>
 <footer data-tts="off">
