@@ -255,7 +255,8 @@ async function listAsrModels() {
   try {
     const ids = (await (await fetch(asrUrl().replace(/\/$/, "") + "/models")).json()).data.map((m) => m.id);
     $("asrmodels").replaceChildren(...ids.map((id) => Object.assign(document.createElement("option"), {value: id})));
-    const pick = ids.includes("whisper-1") ? "whisper-1" : ids.find((id) => !/tts|speech-1|voice/i.test(id));
+    // not a voice (tts-1 …); only the name counts, not the folder of a model given by its path
+    const pick = ids.includes("whisper-1") ? "whisper-1" : ids.find((id) => !/tts|speech-1|voice/i.test(id.split("/").pop()));
     if (!$("asrmodel").value && pick) { $("asrmodel").value = pick; log(`Spracherkennung: ${pick}`); }
   } catch (e) { log(`Spracherkennung, Modelle: ${e.message}`, "err"); }
   configure();

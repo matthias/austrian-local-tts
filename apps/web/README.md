@@ -107,7 +107,8 @@ typing works. Further attributes: `decider`, `system`, `voice` (`male` | `female
 interrupts it. Its defaults go through `tools/serve.py`, so the page needs no CORS and no key: the LLM is
 `/llm/v1` (the Vercel AI Gateway, `google/gemini-3.5-flash-lite`; the server adds the key from `AI_GATEWAY_API_KEY`, so
 start it from a shell that has it), speech recognition `/v1` (flash-voice lite on :8090, or another server with
-`serve.py --asr`, e.g. Cohere Transcribe 2.0 Nano in `python -m mlx_audio.server` on :8000: 0.19 s per turn here). The
+`serve.py --asr`, e.g. Cohere Transcribe 2.0 Nano in `python -m mlx_audio.server` on :8000: 0.19 s per turn here;
+on this Mac `~/.local/share/austrian-local-tts/asr/start.sh` starts it with the model loaded). The
 page takes the speech recognition's model from its `/v1/models` (`whisper-1` if listed, else the first).
 
 ## One-tag embed: `tts-reader-embed.js`
