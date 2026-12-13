@@ -106,7 +106,9 @@ typing works. Further attributes: `decider`, `system`, `voice` (`male` | `female
 (TTS into the chat's input, with a recognizer that knows the line) that asks, says "Mhm." while the answer plays and
 interrupts it. Its defaults go through `tools/serve.py`, so the page needs no CORS and no key: the LLM is
 `/llm/v1` (the Vercel AI Gateway, `google/gemini-3.5-flash-lite`; the server adds the key from `AI_GATEWAY_API_KEY`, so
-start it from a shell that has it), speech recognition `/v1` (flash-voice lite on :8090).
+start it from a shell that has it), speech recognition `/v1` (flash-voice lite on :8090, or another server with
+`serve.py --asr`, e.g. Cohere Transcribe 2.0 Nano in `python -m mlx_audio.server` on :8000: 0.19 s per turn here). The
+page takes the speech recognition's model from its `/v1/models` (`whisper-1` if listed, else the first).
 
 ## One-tag embed: `tts-reader-embed.js`
 

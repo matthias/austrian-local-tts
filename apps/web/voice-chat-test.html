@@ -59,7 +59,9 @@
       <label><input type="radio" name="inp" value="mic"> Mikrofon</label>
       <label><input type="checkbox" id="turn" checked> flash-turn als Entscheider (73 MB; aus: 1,1 s Stille beendet den Satz)</label>
       <label>Spracherkennung (OpenAI-kompatibel, für das Mikrofon)
-        <input type="url" id="asr" placeholder="leer: /v1 dieses Servers (tools/serve.py → :8090)"></label>
+        <input type="url" id="asr" placeholder="leer: /v1 dieses Servers (tools/serve.py --asr, sonst :8090)"></label>
+      <label>Modell der Spracherkennung <input type="text" id="asrmodel" list="asrmodels" placeholder="leer: whisper-1"></label>
+      <datalist id="asrmodels"></datalist>
       <button class="main" id="go">Gespräch beginnen</button>
       <small>Das Starten lädt die Stimme (beim ersten Mal ~100 MB in den Cache).</small>
     </div>
@@ -243,11 +245,26 @@ function configure() {
   }
   if ($("turn").checked) vc.removeAttribute("decider"); else vc.setAttribute("decider", "off");
   // empty: this server's /v1 (tools/serve.py passes it on to flash-voice lite on :8090, so no CORS is needed)
-  vc.setAttribute("asr", $("asr").value || new URL("/v1", location.href).href);
+  vc.setAttribute("asr", asrUrl());
+  if ($("asrmodel").value) vc.setAttribute("asr-model", $("asrmodel").value); else vc.removeAttribute("asr-model");
+}
+// the speech recognition's models: an empty field gets whisper-1 if the server lists it (flash-voice lite), else the
+// first one (mlx-audio lists the models it has loaded, e.g. Cohere Transcribe)
+function asrUrl() { return $("asr").value || new URL("/v1", location.href).href; }
+async function listAsrModels() {
+  try {
+    const ids = (await (await fetch(asrUrl().replace(/\/$/, "") + "/models")).json()).data.map((m) => m.id);
+    $("asrmodels").replaceChildren(...ids.map((id) => Object.assign(document.createElement("option"), {value: id})));
+    const pick = ids.includes("whisper-1") ? "whisper-1" : ids.find((id) => !/tts|speech-1|voice/i.test(id));
+    if (!$("asrmodel").value && pick) { $("asrmodel").value = pick; log(`Spracherkennung: ${pick}`); }
+  } catch (e) { log(`Spracherkennung, Modelle: ${e.message}`, "err"); }
+  configure();
 }
 const useLlm = () => document.querySelector("input[name=dlg]:checked").value === "llm";
 configure();
 if (useLlm()) listModels();
+listAsrModels();
+$("asr").addEventListener("change", () => { $("asrmodel").value = ""; listAsrModels(); });
 for (const t of ["change", "input"]) document.querySelector("aside").addEventListener(t, configure);
 for (const r of document.querySelectorAll("input[name=dlg]")) r.addEventListener("change", () => { if (useLlm() && !$("model").value) listModels(); });
 $("go").onclick = async () => {
