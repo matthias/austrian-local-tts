@@ -61,7 +61,7 @@ public struct VoiceSettings: Sendable, Equatable {
 
 /// Where the model and dictionary files are. See README: Resources.
 public struct VoiceResources: Sendable {
-    /// apptor-tiny-tts-at.onnx/.json, apptor-g2p-de.onnx/.json, apptor-vocos-de.int8.onnx, frontend-de.json,
+    /// apptor-tiny-tts-at.fast.onnx, apptor-tiny-tts-at.json, apptor-g2p-de.onnx/.json, apptor-vocos-de.int8.onnx, frontend-de.json,
     /// exceptions-de.json, austrian-de.json, lexicon-at.json
     public var directory: URL
     /// Word tables made by scripts/build-tables.mjs (wiktionary-frequent-de.aptb, leo-at.aptb, known.aptb); nil: none.
@@ -177,7 +177,7 @@ public final class ApptorTTS: @unchecked Sendable {
                       plain: plain, austrianDictionary: austrian, known: known, english: english,
                       abbreviations: try words("abbreviations-de.json"))
         phonemizer = Phonemizer(tables: tables, g2p: g2p, maxTokens: meta.max_tokens)
-        let tts = try ORTSession(path: try file("apptor-tiny-tts-at.onnx"), threads: options.threads)
+        let tts = try ORTSession(path: try file("apptor-tiny-tts-at.fast.onnx"), threads: options.threads)
         let vocos = options.loadVocos ? try ORTSession(path: try file("apptor-vocos-de.int8.onnx"), threads: options.threads) : nil
         synthesizer = try Synthesizer(tts: tts, vocos: vocos, meta: meta)
         if options.warmUp {

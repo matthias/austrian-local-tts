@@ -19,7 +19,7 @@ or later) runs the `.ts` files as they are; the web widget bundles them (`apps/w
 | `tests/reference.json` | What `src/` gives for each text in 4 settings (dictionaries on/off × accent 1.3/0): the text after `spokenDates`, then the symbols and stress of every piece |
 | `tests/make-reference.ts` | Writes `reference.json` by running `src/` in Node |
 | `dictionaries/` | `build_*.py`: the pronunciation dictionaries of the release [dictionaries-1](https://github.com/matthias/austrian-local-tts/releases/tag/dictionaries-1) (Wiktionary, anglicisms, Leo, CMUdict) and `data/abbreviations-de.json` |
-| `fetch.sh` | Downloads into `models/` and `vendor/` (gitignored): apptor-tiny-tts-at v0.2 from Hugging Face, `apptor-tts.js`, ONNX Runtime Web and the dictionaries; `manifest.py` writes `models/files.json` |
+| `fetch.sh` | Downloads into `models/` and `vendor/` (gitignored): apptor-tiny-tts-at v0.2 from Hugging Face, its speech model as `apptor-tiny-tts-at.fast.onnx` from the release [apptor-fast-1](https://github.com/matthias/austrian-local-tts/releases/tag/apptor-fast-1) (apptor's weights in tiny-voca-de's faster graph, made by `tools/own-voice/export_fast.py`), `apptor-tts.js`, ONNX Runtime Web and the dictionaries; `manifest.py` writes `models/files.json` |
 
 ## Setup
 

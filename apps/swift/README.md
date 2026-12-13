@@ -34,11 +34,11 @@ apps/swift/scripts/prepare-voice.sh
 
 Copies the model files from `core/models/apptor/` (made by `core/fetch.sh`, Hugging Face revision e28eb444) and
 `core/data/lexicon-at.json` and `abbreviations-de.json` into `apps/swift/Demo/Voice/`, and turns the dictionaries in
-`core/models/` into dictionary tables (`*.aptb`, Node 18+). The folder is 60 MB:
+`core/models/` into dictionary tables (`*.aptb`, Node 18+). The folder is 52 MB:
 
 | File | Size | What |
 |---|---|---|
-| apptor-tiny-tts-at.onnx + .json | 21.4 MB | speech model |
+| apptor-tiny-tts-at.fast.onnx + apptor-tiny-tts-at.json | 19.6 MB | speech model (apptor's weights in tiny-voca-de's graph, `tools/own-voice/export_fast.py`) |
 | apptor-vocos-de.int8.onnx | 16.7 MB | Vocos post-filter (optional) |
 | apptor-g2p-de.onnx + .json | 12.4 MB | letters-to-phonemes BiGRU for unknown words |
 | exceptions-de.json, austrian-de.json, frontend-de.json | 25 KB | apptor's exception words, Austrian forms, number/abbreviation tables |
@@ -176,7 +176,8 @@ execution provider did not take the speech model ("Error in building plan", 150 
 the model weights and a check against the original, for a model that is already many times faster than real time on
 the CPU.
 
-Measured with `apptor-say --bench` / `--memory`, Release, Apple M4 (macOS). **The Mac was under heavy load from other
+Measured with `apptor-say --bench` / `--memory`, Release, Apple M4 (macOS), with apptor's own graph (before
+`apptor-tiny-tts-at.fast.onnx`, which made the same runs about 1.2× faster on an equally loaded Mac). **The Mac was under heavy load from other
 work (load average 30–60) during the runs below; a later run at load average 138 was 3–5× slower and is not used.
 Treat them as lower bounds and measure again on an idle machine and on a device.**
 
@@ -196,7 +197,7 @@ Size on disk:
 
 | | |
 |---|---|
-| Voice folder | 60 MB (model files 50 MB, tables 12.6 MB) |
+| Voice folder | 52 MB (model files 48.6 MB, tables 3.2 MB) |
 | iOS demo app (arm64, Release, unsigned) | 98 MB: Voice 60 MB, executable 40 MB (26 MB stripped; ORT is linked statically) |
 | macOS demo app | 106 MB (ORT as a 45 MB dylib, not stripped) |
 
@@ -237,7 +238,7 @@ locked.
 
 What the app has to do:
 
-1. Add the package and the `Voice` folder (60 MB; or download it once on first launch into Application Support and pass
+1. Add the package and the `Voice` folder (52 MB; or download it once on first launch into Application Support and pass
    `VoiceResources(directory:dictionaries:)`; the library itself never goes to the network).
 2. Load once at start or before the first intro: `try await ApptorTTS.load(resources:)`, keep it alive. Use
    `loadVocos = false` if memory is tight (≈ 45 MB less).

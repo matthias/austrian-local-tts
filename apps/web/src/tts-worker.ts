@@ -31,6 +31,8 @@ async function download(path: string, label: string, sizes: Sizes): Promise<Uint
   let store: Cache | null = null;
   try {
     store = await caches.open(CACHE);        // the widget may have filled it already (tts-cache.ts)
+    // apptor's own graph, which earlier versions cached: 21 MB that nothing reads any more
+    if (path.endsWith(".fast.onnx")) void store.delete(url.replace(".fast.onnx", ".onnx")).catch(() => {});
     const hit = await store.match(url);
     if (hit) { const b = new Uint8Array(await hit.arrayBuffer()); sizes[path] = {bytes: b.length, cached: true}; return b; }
   } catch { store = null; }

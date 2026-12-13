@@ -2,8 +2,10 @@
 # Fills core/models and core/vendor (both gitignored; apps/web links them, the extension and Swift copy from them).
 # Needs curl, Node (npm) and python3.
 #   vendor/          onnxruntime-web 1.31.1 (WASM and WebGPU builds)
-#   models/apptor/   apptor-tiny-tts-at v0.2 from Hugging Face (speech model, letters-to-phonemes model, its Vocos,
-#                    front-end tables), pinned to the revision this repo was tested with
+#   models/apptor/   apptor-tiny-tts-at v0.2 from Hugging Face (letters-to-phonemes model, its Vocos, front-end tables,
+#                    the speech model's .json), pinned to the revision this repo was tested with; the speech model
+#                    itself from this repo's release "apptor-fast-1": apptor's weights, unchanged, in the graph
+#                    tiny-voca-de's exporter makes (tools/own-voice/export_fast.py; same inputs, outputs and speech)
 #   vendor/apptor/   apptor-tts.js (its front end and synthesis, Apache-2.0) and its LICENSE
 #   models/*.json    pronunciation dictionaries from this repo's release "dictionaries-1" (built by core/dictionaries/; licences
 #                    in the release notes and NOTICE): wiktionary-frequent-de, anglicisms-de, en-cmudict, leo-at (loaded
@@ -19,12 +21,14 @@ cp $D/ort.wasm.min.mjs $D/ort.webgpu.min.mjs $D/ort-wasm-simd-threaded.{mjs,wasm
 rm -rf "$TMP"
 REV=e28eb444250b4d06162e6ba8e5090c4284345913
 HF=https://huggingface.co/apptor/apptor-tiny-tts-at/resolve/$REV
-for f in apptor-tiny-tts-at.onnx apptor-tiny-tts-at.json apptor-g2p-de.onnx apptor-g2p-de.json apptor-vocos-de.int8.onnx; do
+for f in apptor-tiny-tts-at.json apptor-g2p-de.onnx apptor-g2p-de.json apptor-vocos-de.int8.onnx; do
   curl -sfL -o models/apptor/$f $HF/$f
 done
 for f in frontend-de.json exceptions-de.json austrian-de.json; do curl -sfL -o models/apptor/$f $HF/web/$f; done
 curl -sfL -o vendor/apptor/apptor-tts.js $HF/web/apptor-tts.js
 curl -sfL -o vendor/apptor/LICENSE $HF/LICENSE
+# the speech model: apptor's weights in tiny-voca-de's graph (tools/own-voice/export_fast.py), about twice as fast
+curl -sfL -o models/apptor/apptor-tiny-tts-at.fast.onnx https://github.com/matthias/austrian-local-tts/releases/download/apptor-fast-1/apptor-tiny-tts-at.fast.onnx
 DICT=https://github.com/matthias/austrian-local-tts/releases/download/dictionaries-1
 for f in anglicisms-de.json en-cmudict.json leo-at.json wiktionary-de.json wiktionary-frequent-de.json; do curl -sfL -o models/$f $DICT/$f; done
 curl -sfL -o models/LICENSE-cmudict.txt $DICT/LICENSE-cmudict.txt

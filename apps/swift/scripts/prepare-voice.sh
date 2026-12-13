@@ -10,7 +10,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 OUT=${1:-$ROOT/apps/swift/Demo/Voice}
 SRC=$ROOT/core/models/apptor
 mkdir -p "$OUT"
-for f in apptor-tiny-tts-at.onnx apptor-tiny-tts-at.json apptor-g2p-de.onnx apptor-g2p-de.json apptor-vocos-de.int8.onnx \
+for f in apptor-tiny-tts-at.fast.onnx apptor-tiny-tts-at.json apptor-g2p-de.onnx apptor-g2p-de.json apptor-vocos-de.int8.onnx \
          frontend-de.json exceptions-de.json austrian-de.json; do
   [ -f "$SRC/$f" ] || { echo "missing $SRC/$f: run core/fetch.sh first" >&2; exit 1; }
   cp "$SRC/$f" "$OUT/"

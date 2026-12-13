@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 CORE=../../core
 BROWSERS=${*:-chrome firefox safari}
 
-for f in models/apptor/apptor-tiny-tts-at.onnx models/wiktionary-frequent-de.json models/anglicisms-de.json models/leo-at.json models/en-cmudict.json vendor/ort.wasm.min.mjs vendor/apptor/apptor-tts.js; do
+for f in models/apptor/apptor-tiny-tts-at.fast.onnx models/wiktionary-frequent-de.json models/anglicisms-de.json models/leo-at.json models/en-cmudict.json vendor/ort.wasm.min.mjs vendor/apptor/apptor-tts.js; do
   [ -f "$CORE/$f" ] || { echo "missing $CORE/$f (see the comment at the top of this script)" >&2; exit 1; }
 done
 
@@ -42,6 +42,7 @@ for browser in $BROWSERS; do
   cp "$CORE"/data/*.json "$out/web/data/"
   [ ! -f "$CORE/models/files.json" ] || cp "$CORE/models/files.json" "$out/web/models/"
   cp -R "$CORE/models/apptor" "$out/web/models/apptor"
+  rm -f "$out/web/models/apptor/apptor-tiny-tts-at.onnx"   # apptor's own graph, if a local core/models has it: the apps read .fast.onnx
   # .dict, not .json: Mozilla's linter refuses to parse a JSON file of this size (FILE_TOO_LARGE)
   cp "$CORE/models/wiktionary-frequent-de.json" "$out/web/models/wiktionary-frequent-de.dict"
   cp "$CORE/models/anglicisms-de.json" "$CORE/models/leo-at.json" "$out/web/models/"

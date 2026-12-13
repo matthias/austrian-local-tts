@@ -6,7 +6,7 @@ import XCTest
 func voiceDirectory() throws -> URL {
     if let p = ProcessInfo.processInfo.environment["APPTOR_VOICE"] { return URL(fileURLWithPath: p) }
     let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Demo/Voice").standardized
-    guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("apptor-tiny-tts-at.onnx").path) else {
+    guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("apptor-tiny-tts-at.fast.onnx").path) else {
         throw XCTSkip("no voice folder at \(dir.path): run apps/swift/scripts/prepare-voice.sh")
     }
     return dir

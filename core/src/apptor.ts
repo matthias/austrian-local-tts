@@ -49,7 +49,8 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
     json(dir + "austrian-de.json") as Promise<Lexicon>, json("data/abbreviations-de.json") as Promise<AbbreviationLists>,
     json(dir + "apptor-g2p-de.json") as Promise<G2PMeta>, json(dir + "apptor-tiny-tts-at.json") as Promise<VoiceMeta>,
     download(dir + "apptor-g2p-de.onnx", "Lade apptor-G2P"),
-    download(dir + "apptor-tiny-tts-at.onnx", "Lade apptor-tiny-tts-at"),
+    // apptor's weights in tiny-voca-de's graph (tools/own-voice/export_fast.py): same inputs, outputs and speech, about twice as fast
+    download(dir + "apptor-tiny-tts-at.fast.onnx", "Lade apptor-tiny-tts-at"),
     withVocos ? download(dir + "apptor-vocos-de.int8.onnx", "Lade apptor-Vocos") : null,
   ]);
   const options = (e: Backend) => ({executionProviders: [e], graphOptimizationLevel: "all" as const, logSeverityLevel: 3 as const});

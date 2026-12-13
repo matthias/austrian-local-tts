@@ -13,7 +13,7 @@ export const ORT_WASM: Record<"webgpu" | "wasm", string> = {webgpu: "vendor/ort-
 /** The files a load downloads, as the worker asks for them (paths relative to base).
  *  vocos: with the post-filter; gpu: WebGPU in use; dictionary: the widget's dictionary attribute (space-separated paths). */
 export function plan({vocos = true, gpu = false, dictionary = ""}: {vocos?: boolean; gpu?: boolean; dictionary?: string} = {}): string[] {
-  const files = [ORT_WASM[gpu ? "webgpu" : "wasm"], "models/apptor/apptor-g2p-de.onnx", "models/apptor/apptor-tiny-tts-at.onnx"];
+  const files = [ORT_WASM[gpu ? "webgpu" : "wasm"], "models/apptor/apptor-g2p-de.onnx", "models/apptor/apptor-tiny-tts-at.fast.onnx"];
   if (vocos) files.push("models/apptor/apptor-vocos-de.int8.onnx");
   files.push(...(dictionary || "").split(/\s+/).filter(Boolean));
   return files;
