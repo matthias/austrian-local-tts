@@ -104,7 +104,9 @@ typing works. Further attributes: `decider`, `system`, `voice` (`male` | `female
 (`silero` | `energy`), `base`, `ep`. Events `voice-chat-state`, `-user`, `-partial`, `-delta`, `-piece`, `-answer`,
 `-duck`, `-error`. `voice-chat-test.html` runs a conversation with the demo dialogue or an LLM, and a test speaker
 (TTS into the chat's input, with a recognizer that knows the line) that asks, says "Mhm." while the answer plays and
-interrupts it.
+interrupts it. Its defaults go through `tools/serve.py`, so the page needs no CORS and no key: the LLM is
+`/llm/v1` (the Vercel AI Gateway, `google/gemini-3.5-flash-lite`; the server adds the key from `AI_GATEWAY_API_KEY`, so
+start it from a shell that has it), speech recognition `/v1` (flash-voice lite on :8090).
 
 ## One-tag embed: `tts-reader-embed.js`
 

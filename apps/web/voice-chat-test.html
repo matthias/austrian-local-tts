@@ -44,10 +44,11 @@
   <aside>
     <div class="panel" id="dlg">
       <h3>Dialog</h3>
-      <label><input type="radio" name="dlg" value="demo" checked> Demo-Dialog (vorbereitete Antworten, kein LLM)</label>
-      <label><input type="radio" name="dlg" value="llm"> OpenAI-kompatibel (Ollama, LM Studio …)</label>
-      <label>URL <input type="url" id="llm" value="http://localhost:11434/v1"></label>
-      <label>Modell <input type="text" id="model" list="models" placeholder="z. B. ein Modell aus /v1/models"></label>
+      <label><input type="radio" name="dlg" value="demo"> Demo-Dialog (vorbereitete Antworten, kein LLM)</label>
+      <label><input type="radio" name="dlg" value="llm" checked> OpenAI-kompatibel (leer: Vercel AI Gateway über /llm/v1
+        dieses Servers, tools/serve.py setzt den Schlüssel; oder Ollama, LM Studio …)</label>
+      <label>URL <input type="url" id="llm" placeholder="http://localhost:11434/v1 (Ollama)"></label>
+      <label>Modell <input type="text" id="model" list="models" value="google/gemini-3.5-flash-lite" placeholder="z. B. ein Modell aus /v1/models"></label>
       <label><input type="checkbox" id="nothink" checked> ohne Nachdenken (<code>reasoning_effort: none</code>)</label>
       <datalist id="models"></datalist>
       <button id="list">Modelle holen</button>
@@ -218,9 +219,10 @@ console.debug = (...a) => { if (typeof a[0] === "string") ear(a[0]); debug(...a)
 
 // ---------------------------------------------------------------- start
 // fills the model list; an empty model field gets the first model that is not for embeddings
+const llmUrl = () => $("llm").value || new URL("/llm/v1", location.href).href;
 const listModels = async () => {
   try {
-    const j = await (await fetch($("llm").value.replace(/\/$/, "") + "/models")).json();
+    const j = await (await fetch(llmUrl().replace(/\/$/, "") + "/models")).json();
     $("models").replaceChildren(...j.data.map((m) => Object.assign(document.createElement("option"), {value: m.id})));
     const chat = j.data.find((m) => !/embed/i.test(m.id));
     if (!$("model").value && chat) $("model").value = chat.id;
@@ -235,7 +237,7 @@ function configure() {
   if (document.querySelector("input[name=dlg]:checked").value === "demo") vc.dialogue = demoDialogue;
   else {
     vc.dialogue = null;
-    vc.setAttribute("llm", $("llm").value); vc.setAttribute("model", $("model").value);
+    vc.setAttribute("llm", llmUrl()); vc.setAttribute("model", $("model").value);
     if ($("nothink").checked) vc.setAttribute("llm-extra", JSON.stringify({reasoning_effort: "none"}));
     else vc.removeAttribute("llm-extra");
   }
