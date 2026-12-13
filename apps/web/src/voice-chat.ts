@@ -12,16 +12,21 @@
 // barge (off: no interrupting by voice), vad (silero, the default, models/silero_vad.onnx | energy: a level detector on
 // the main thread), decider (flash-turn, the default: models/flash-turn/, 73 MB, ends a finished turn at the first pause;
 // off: pauses and word rules only); the ear (Silero, flash-turn and the turn-taking) runs in ear-worker.js, base (folder with models/, vendor/, data/; default the
-// folder of this file), ep (webgpu | wasm | auto).
+// folder of this file), ep (webgpu | wasm | auto), phones (the phones service, tools/phones/serve.py, e.g.
+// http://localhost:8782: a wrongly said word can be corrected by saying it; without it by typing how it sounds),
+// learn (off: no corrections of the pronunciation, no list of the person's own words).
 // Properties: dialogue, recognizer, decider, vad (set before start(); a page's own vad or decider keeps the ear on the
-// main thread), earInfo (where the ear runs, after start()); chat (the VoiceChat), speaker (the WorkerSpeaker).
+// main thread), earInfo (where the ear runs, after start()); chat (the VoiceChat), speaker (the WorkerSpeaker),
+// phonesService (a PhonesService of the page's own), learned (the panel: its words are the person's own words).
 // Methods: start({mic}) (from a click), stop(), send(text), interrupt(), hear(frame16k) (other audio than the mic).
-// Events: voice-chat-state, -user, -partial, -delta, -piece, -answer, -duck, -error (detail: as VoiceChatEvents).
-import { EnergyVad, LocalEar, VoiceChat, httpRecognizer, openAIDialogue,
+// Events: voice-chat-state, -user, -partial, -delta, -piece, -answer, -duck, -error (detail: as VoiceChatEvents),
+// voice-chat-learned (detail: {words: {word: phones}}, when the person's own words change).
+import { EnergyVad, LocalEar, VoiceChat, httpPhones, httpRecognizer, openAIDialogue, type PhonesService,
   type ChatState, type Decider, type Dialogue, type Ear, type Recognizer, type Vad, type VoiceChatEvents } from "../../../core/src/voice-chat/index.ts";
 import { Microphone } from "./mic.ts";
 import { PlayerOut, WorkerSpeaker } from "./tts-speaker.ts";
 import { EarWorker, WorkerDecider, WorkerEar, WorkerVad } from "./ear-worker-client.ts";
+import { LEARNED_CSS, LEARNED_HTML, LearnedPanel, tappable } from "./learned-ui.ts";
 
 export * from "../../../core/src/voice-chat/index.ts";
 export { EarWorker, Microphone, PlayerOut, WorkerDecider, WorkerEar, WorkerSpeaker, WorkerVad };
@@ -63,7 +68,7 @@ button.stop, form button { border: 1px solid var(--line); background: var(--soft
 form { display: flex; gap: 8px; }
 form input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font: inherit;
   background: var(--bg); color: var(--fg); }
-`;
+${LEARNED_CSS}`;
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
   <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
 const STOP = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>`;
@@ -91,6 +96,12 @@ export class VoiceChatElement extends HTMLElement {
   earWorker: EarWorker | null = null;
   /** where the ear runs and with which models (after start): vad "Silero" | "level" | "page", decider "flash-turn" | "page" | null */
   earInfo: {where: "worker" | "main"; vad: string; decider: string | null} | null = null;
+  /** phones out of audio, of the page's own (else the attribute phones) */
+  phonesService: PhonesService | null = null;
+  /** corrections of the pronunciation and the person's own words */
+  learned: LearnedPanel;
+  private lastTurn: {audio: Float32Array; text: string} | null = null;   // the last turn as the speech recognition got it
+  private lastAnswer = "";                                                // what the assistant said last (as far as heard)
   private root: ShadowRoot;
   private $: Record<string, HTMLElement> = {};
   private ready: Promise<VoiceChat> | null = null;
@@ -105,12 +116,28 @@ export class VoiceChatElement extends HTMLElement {
         <div class="status" role="status"><div class="title"></div><div class="hint"></div></div>
         <button class="stop" type="button" hidden>${T.stop}</button></div>
       <ol class="log" aria-live="polite"></ol>
-      <form><input type="text" placeholder="${T.type}" aria-label="${T.type}"><button type="submit">${T.send}</button></form></div>`;
-    for (const k of ["card", "orb", "title", "hint", "stop", "log"]) this.$[k] = this.root.querySelector("." + k)!;
-    this.$.input = this.root.querySelector("input")!;
+      <form class="turn"><input type="text" placeholder="${T.type}" aria-label="${T.type}"><button type="submit">${T.send}</button></form>
+      <div class="learn">${LEARNED_HTML}</div></div>`;
+    for (const k of ["card", "orb", "title", "hint", "stop", "log", "learn"]) this.$[k] = this.root.querySelector("." + k)!;
+    this.$.input = this.root.querySelector("form.turn input")!;
+    this.learned = new LearnedPanel(this.$.learn, {
+      speaker: async () => { await this.prepare(); return this.speaker!; },
+      say: async (text) => { await this.out.unlock(); (await this.prepare()).say(text); },
+      play: async (word) => { await this.out.unlock(); (await this.prepare()).say(`${word}.`, {aside: true}); },
+      listening: () => !!this.mic || !!this.chat?.started,
+      changed: () => this.dispatchEvent(new CustomEvent("voice-chat-learned", {detail: {words: this.learned.words.lexicon()}, bubbles: true, composed: true})),
+    });
+    // a word of an answer, tapped: hear it, say it, type how it sounds
+    this.$.log.onclick = (e) => {
+      const w = (e.target as HTMLElement).closest?.(".w");
+      if (!w || !this.learning) return;
+      for (const old of this.$.log.querySelectorAll(".picked")) old.classList.remove("picked");
+      w.classList.add("picked");
+      this.learned.pick(w.textContent!).catch((error) => this.fail(String(error.message || error)));
+    };
     this.$.orb.onclick = () => (this.chat?.started ? this.stop() : this.start().catch(() => {}));
     this.$.stop.onclick = () => this.interrupt();
-    this.root.querySelector("form")!.onsubmit = (e) => {
+    this.root.querySelector<HTMLFormElement>("form.turn")!.onsubmit = (e) => {
       e.preventDefault();
       const input = this.$.input as HTMLInputElement, text = input.value.trim();
       if (text) { input.value = ""; this.send(text).catch(() => {}); }
@@ -119,6 +146,9 @@ export class VoiceChatElement extends HTMLElement {
   }
 
   get base(): URL { return new URL(this.getAttribute("base") || HERE.href, document.baseURI); }
+  /** corrections of the pronunciation are on (attribute learn) */
+  get learning(): boolean { return !OFF.test(this.getAttribute("learn") || ""); }
+  connectedCallback() { this.$.learn.hidden = !this.learning; }
 
   private show(state: ChatState | "loading" | "hearing", hint?: string, error = false) {
     const [title, h] = T[state];
@@ -179,10 +209,23 @@ export class VoiceChatElement extends HTMLElement {
         accent: this.hasAttribute("accent") ? Number(this.getAttribute("accent")) : 1,
       };
       this.speaker.onstatus = (s) => this.show("loading", s.progress != null ? `${s.text} ${Math.round(s.progress * 100)} %` : s.text);
-      const recognizer: Recognizer = this.recognizer ?? {transcribe: () => Promise.reject(new Error(T.noAsr))};
+      const theirs: Recognizer = this.recognizer ?? {transcribe: () => Promise.reject(new Error(T.noAsr))};
+      // the audio of a turn is kept until the next one: a correction needs it to hear how the word was said
+      const recognizer: Recognizer = {transcribe: async (audio, o) => {
+        const r = await theirs.transcribe(audio, o);
+        if (!o.fast && this.learning) this.lastTurn = {audio, text: r.text};
+        return r;
+      }};
+      const phones = this.getAttribute("phones");
+      this.learned.service = this.phonesService ?? (phones ? httpPhones(phones) : null);
       const [ear] = await Promise.all([this.makeEar(recognizer),
-        this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto"})]);
+        this.speaker.load({base: this.base, ep: (this.getAttribute("ep") || "auto") as "auto", words: this.learning ? this.learned.words.lexicon() : {}})]);
       const chat = new VoiceChat({ear, dialogue, speaker: this.speaker, out: this.out, barge: !OFF.test(this.getAttribute("barge") || "")});
+      // a turn that corrects a word is answered here ("So: …?"), not by the dialogue
+      if (this.learning) chat.intercept = async (text) => {
+        const turn = this.lastTurn?.text === text ? this.lastTurn.audio : null;   // null: typed
+        return (await this.learned.ready()).turn({text, audio: turn, answer: this.lastAnswer});
+      };
       this.wire(chat);
       this.chat = chat;
       this.show("off");
@@ -203,10 +246,11 @@ export class VoiceChatElement extends HTMLElement {
       this.render(content);
     });
     chat.on("piece", ({text}) => { this.live?.said.push(text); this.render(); });
-    chat.on("answer", ({interrupted}) => {
+    chat.on("answer", ({content, heard, interrupted}) => {
+      this.lastAnswer = interrupted ? heard : content;
       if (this.live && interrupted && !this.live.said.length) this.live.li.remove();   // cut before a word sounded
       else if (this.live) { this.live.li.classList.toggle("cut", interrupted); this.render(undefined, interrupted); }
-      if (interrupted) this.live = null;
+      this.live = null;   // the next answer gets a bubble of its own, also one without a turn before it (say())
     });
     chat.on("error", ({message}) => this.fail(message));
   }
@@ -220,7 +264,7 @@ export class VoiceChatElement extends HTMLElement {
     li.replaceChildren();
     const a = document.createElement("span"), b = document.createElement("span");
     a.className = "said"; b.className = "unsaid";
-    a.textContent = said;
+    if (this.learning) tappable(a, said); else a.textContent = said;
     b.textContent = cut ? "" : (said ? " " : "") + this.rest(content, said);
     li.append(a, b);
     this.$.log.scrollTop = this.$.log.scrollHeight;
@@ -287,6 +331,10 @@ export class VoiceChatElement extends HTMLElement {
   hear(frame: Float32Array): void { this.chat?.hear(frame); }
 
   disconnectedCallback() { this.stop(); }
+}
+
+declare global {
+  interface HTMLElementTagNameMap { "voice-chat": VoiceChatElement }
 }
 
 if (!customElements.get("voice-chat")) customElements.define("voice-chat", VoiceChatElement);

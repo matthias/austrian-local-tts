@@ -107,3 +107,40 @@ pause in the middle ("Wenn ich morgen nach Graz fahre, | brauche ich dann einen 
 finished") and answered 0.52 s after its end; without it, the first half is answered and the second half interrupts
 that answer. In WASM one question took 60–140 ms (native ONNX Runtime: ~18 ms) on a heavily loaded machine; short
 closings such as "Danke, das passt." score as not finished (0.37, also natively), so they end at the 1.8 s cap.
+
+## Corrections: the voice learns how one person says a word
+
+`corrections.ts` and `../learned.ts` (no DOM), `tools/phones/serve.py` (the phones service, on the Mac), the panel
+in `apps/web/src/learned-ui.ts`. The voice says a word wrongly, she says it right, the voice says it back, and after
+her "Ja" it is kept in her own list (`LearnedWords`; in the browser: localStorage) and put over the lexicon while the
+voice runs (`ApptorModel.setWord`, in the worker: the message `read` with `set`).
+
+```
+she:    "Nein, das heißt Melange."     the spoken rule (spokenCorrection), or she taps the word and says it alone
+voice:  "So: Melange?"                 the word with the phones the service proposes for her audio
+she:    "Ja."  -> kept                 "Nein." -> the next proposal, then "say it once more", then typing
+```
+
+* **Which turns are corrections.** `spokenCorrection(text, answer)`: "das heißt X", "das spricht man X aus", "man sagt
+  X", "das wird X ausgesprochen", "nicht X, sondern Y", "Nein, X." where X is (nearly) a word of the assistant's last
+  answer; "Das heißt, ich brauche einen Schirm?" is none. `VoiceChat.intercept` gives the host the turn before the
+  dialogue: a correction is answered by the voice itself, every other turn goes to the LLM as before. Nothing is
+  learned from turns that correct nothing: a recogniser contradicts a correct word in one case of four.
+* **Her audio.** The element keeps the audio of the last turn as its speech recognition got it; a typed turn has none.
+* **Phones out of it** (`PhonesService`, `httpPhones(url)` → `tools/phones/serve.py`): the service gets the audio, the
+  phones of what she said around the word (they locate the word, nothing is cut by hand) and the word as the voice
+  reads it now. It starts from that reading and takes over from what the phone recogniser heard only the changes the
+  audio supports, at two thresholds, plus what was heard as it is: up to three proposals. The recogniser hears no
+  stress: `stressLike` puts it on the vowel that had it.
+* **Confirmed by ear.** A proposal is set, the voice asks "So: …?", and only "Ja" (said, or the button) keeps it.
+  Anything else than yes, no or the word again leaves the correction, and the word is read as before.
+* **Without the service, or when it does not get there:** she types how the word sounds ("Melansch": read by the
+  voice's own letters-to-phonemes step) or its phones; the list shows every word with its phones, to hear, change and
+  forget.
+
+Measured on this Mac with the test speaker (our voice in place of a person, so better than a person would do):
+"So: Melange?" came 2.2–3.0 s after her sentence (speech recognition, the phones service at 0.4–1.6 s per request under
+heavy load, the voice); the recogniser's first request after a start took its load time on top. On 24 lexicon words
+said in "Nein, das heißt X." with one phone wrong at the start, the right reading was among the proposals for 11 and
+the first proposal for 8. Not measured: real people correcting the voice; `serve.py --keep DIR` collects such
+corrections.

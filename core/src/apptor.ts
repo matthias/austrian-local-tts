@@ -14,6 +14,10 @@ import type { AbbreviationLists } from "./g2p.ts";
 
 export type { Lexicon, Ort, Piece, Unit };
 
+/** The spellings a lexicon entry is stored under: as given, lower case, Capitalized, CAPITALS. */
+export const spellings = (w: string): string[] =>
+  [...new Set([w, w.toLowerCase(), w[0].toUpperCase() + w.slice(1).toLowerCase(), w.toUpperCase()])];
+
 const APPTOR = "vendor/apptor/apptor-tts.js";
 
 /** "webgpu" or "wasm" (onnxruntime-web execution providers). */
@@ -75,6 +79,8 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
   }
   // The front of a hyphenated compound comes with its hyphen (ORF-Anfrage, UNO-Mission: "ORF-", "UNO-") and is looked
   // up without it.
+  // own: the lexicon as it stands now (ApptorModel.setWord changes it while the voice runs); lexicon: as it was loaded
+  const own: Lexicon = {...lexicon};
   const merged: Lexicon = {...exceptions, ...plain, ...lexicon};
   const lookup = new Proxy(merged, {get: (t, w) => {
     if (typeof w !== "string") return Reflect.get(t, w);
@@ -85,10 +91,27 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
   const g2p = new G2P(ort, await session(g2pBytes, "wasm"), g2pMeta, lookup, austrianTable);
   austrianReadings(g2p);
   if (known.size) splitCompounds(g2p, known);
-  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w], (w) => Object.hasOwn(lexicon, w));
+  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w], (w) => Object.hasOwn(own, w));
   const voice = new Voice(ort, await session(ttsBytes, ep), meta, makeFrontEnd(F, g2p));
   if (vocosBytes) { status("Starte apptor-Vocos"); voice.setVocos(await session(vocosBytes, vocosEp)); }
-  return new ApptorModel(ort, voice, meta, trimTail, (text, au) => spokenDates(text, au, cardinal, ordinal));
+  const model = new ApptorModel(ort, voice, meta, trimTail, (text, au) => spokenDates(text, au, cardinal, ordinal));
+  model.phones = new Set(F.phones as string[]);
+  model.vowels = new Set(F.vowels as string[]);
+  model.reading = (word, au) => g2p.word(word, au);
+  // One word of the lexicon, set or taken back (phones: null) while the voice runs: in all its spellings, over
+  // everything else, as an entry of the lexicon given at load. Taken back, the word is read as before.
+  model.setWord = (word, phones) => {
+    const back = (table: Lexicon, v: string, ...under: Lexicon[]) => {
+      const from = under.find((t) => Object.hasOwn(t, v));
+      if (from) table[v] = from[v]; else delete table[v];
+    };
+    for (const v of spellings(word)) {
+      if (phones !== null) { own[v] = merged[v] = austrianTable[v] = phones; continue; }
+      back(own, v, lexicon); back(merged, v, lexicon, plain, exceptions); back(austrianTable, v, lexicon, austrian, at);
+    }
+    g2p.cache.clear();
+  };
+  return model;
 }
 
 /** Timings of one piece, for the widget's statistics. */
@@ -117,6 +140,13 @@ export class ApptorModel {
   /** spokenDates with apptor's number words; au: accent 0.5 or more */
   dates: (text: string, au: boolean) => string;
   sampleRate: number;
+  /** the phones a lexicon entry may use (frontend-de.json) */
+  phones = new Set<string>();
+  vowels = new Set<string>();
+  /** one word as the voice reads it now (lexicon, dictionaries, the letters-to-phonemes model); au: accent 0.5 or more */
+  reading: (word: string, au: boolean) => Promise<Unit[]> = async () => [];
+  /** sets one word of the lexicon while the voice runs; phones null: takes it back */
+  setWord: (word: string, phones: string | null) => void = () => {};
 
   constructor(ort: Ort, voice: Apptor.Voice, meta: VoiceMeta, trimTail: typeof Apptor.trimTail, dates: (text: string, au: boolean) => string) {
     this.ort = ort; this.voice = voice; this.meta = meta; this.trimTail = trimTail; this.dates = dates; this.sampleRate = meta.sample_rate;
@@ -126,6 +156,9 @@ export class ApptorModel {
 
   /** Phoneme ids as the model reads them (bench.html). */
   async ids(text: string, accent: number): Promise<number[]> { return (await this.voice.parts(this.dates(text, accent >= 0.5), accent >= 0.5)).flatMap((p) => p.ids); }
+
+  /** The pieces of a text as the model reads them: symbols (phones, punctuation, <sp>) and their stress. */
+  async pieces(text: string, accent: number): Promise<Piece[]> { return this.voice.parts(this.dates(text, accent >= 0.5), accent >= 0.5); }
 
   /** Voice.speak, one sentence at a time: onPiece(audio, text, stats, gap) for every piece. cancelled() may return a
    *  promise (the worker's lets queued messages in first); it is asked before every piece and before Vocos. */

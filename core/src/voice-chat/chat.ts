@@ -86,6 +86,9 @@ export class VoiceChat {
   state: ChatState = "off";
   /** start() was called (and not stop()): between turns the ear listens; else typed turns only */
   started = false;
+  /** A host that answers some turns itself (a correction of the pronunciation, corrections.ts): what the assistant
+   *  says to this turn in place of the dialogue's answer, or null. */
+  intercept: ((text: string, lang: string) => Promise<string | null>) | null = null;
   private turn = 0;                      // a new turn or an interruption makes the running one old
   private abort: AbortController | null = null;
   private closeTurn: ((interrupted: boolean) => void) | null = null;   // puts the running answer into the history
@@ -158,14 +161,33 @@ export class VoiceChat {
     }
   }
 
-  /** One turn: the answer streams in, its pieces are voiced and played as soon as each is ready. */
-  private async respond(text: string, lang: string) {
+  /** The assistant says this, unasked: like an answer (heard by the ear as its own voice, shown, kept in the history,
+   *  open to interruption). aside: only said (a word played to check its pronunciation): no events but "state", and
+   *  not in the history. */
+  say(text: string, {aside = false}: {aside?: boolean} = {}) {
+    if (!text.trim()) return;
     this.cancel();
-    const turn = this.turn, abort = new AbortController();
-    this.abort = abort;
+    void this.answer(async function* () { yield text; }, aside);
+  }
+
+  /** One turn of the person: the host's own answer (intercept), else the dialogue's. */
+  private respond(text: string, lang: string) {
+    this.cancel();
     this.lang = lang || this.lang;
     this.history.push({role: "user", content: text});
     this.emit("user", {text, lang: this.lang});
+    const chat = this;
+    return this.answer(async function* (signal) {
+      const own = chat.intercept ? await chat.intercept(text, chat.lang) : null;
+      if (own !== null) yield own;
+      else yield* chat.dialogue.reply(chat.history.slice(), {signal, lang: chat.lang});
+    });
+  }
+
+  /** An answer: it streams in, its pieces are voiced and played as soon as each is ready. */
+  private async answer(reply: (signal: AbortSignal) => AsyncIterable<string>, aside = false) {
+    const turn = this.turn, abort = new AbortController();
+    this.abort = abort;
     this.setState("thinking");
     const live = (): boolean => turn === this.turn;
     let content = "";
@@ -175,6 +197,7 @@ export class VoiceChat {
     let failed: string | null = null;
     // what the person heard is what the assistant said: an interrupted answer is kept as far as it sounded
     this.closeTurn = (interrupted) => {
+      if (aside) return;
       const kept = interrupted ? (heard.length ? heard.join(" ") + " …" : "") : content;
       if (kept) this.history.push({role: "assistant", content: kept});
       this.emit("answer", {content, heard: heard.join(" "), interrupted});
@@ -183,10 +206,10 @@ export class VoiceChat {
     // the dialogue: deltas -> pieces
     const think = (async () => {
       try {
-        for await (const delta of this.dialogue.reply(this.history.slice(), {signal: abort.signal, lang: this.lang})) {
+        for await (const delta of reply(abort.signal)) {
           if (!live()) return;
           content += delta;
-          this.emit("delta", {text: delta, content});
+          if (!aside) this.emit("delta", {text: delta, content});
           for (const p of splitter.feed(delta)) pieces.put(p);
         }
         for (const p of splitter.flush()) pieces.put(p);
@@ -209,7 +232,7 @@ export class VoiceChat {
               if (!live() || !isFirst) return;
               heard.push(piece);
               this.ear.said(piece);
-              this.emit("piece", {text: piece});
+              if (!aside) this.emit("piece", {text: piece});
               this.setState("speaking");
             });
           }

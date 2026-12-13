@@ -62,6 +62,8 @@
         <input type="url" id="asr" placeholder="leer: /v1 dieses Servers (tools/serve.py --asr, sonst :8090)"></label>
       <label>Modell der Spracherkennung <input type="text" id="asrmodel" list="asrmodels" placeholder="leer: whisper-1"></label>
       <datalist id="asrmodels"></datalist>
+      <label>Laute-Dienst, für Korrekturen der Aussprache durch Vorsprechen
+        <input type="url" id="phones" placeholder="leer: keiner (tools/phones/serve.py: http://localhost:8782)"></label>
       <button class="main" id="go">Gespräch beginnen</button>
       <small>Das Starten lädt die Stimme (beim ersten Mal ~100 MB in den Cache).</small>
     </div>
@@ -71,6 +73,9 @@
       <div id="lines"></div>
       <button class="main" id="play" disabled>Ablauf abspielen</button>
       <small>Frage → „Mhm.“ während der Antwort (weiter) → Unterbrechung → ein Satz mit 1,4 s Pause in der Mitte → Dank.</small>
+      <button class="main" id="fix" disabled>Korrektur abspielen</button>
+      <small>Die Stimme bekommt „Melange“ falsch beigebracht und sagt es → „Nein, das heißt Melange.“ → „So: Melange?“ → „Ja.“
+        (braucht den Laute-Dienst).</small>
     </div>
   </aside>
 </main>
@@ -121,6 +126,8 @@ const LINES = [
   "Moment, warte kurz. Wie wird das Wetter morgen?",
   "Wenn ich morgen nach Graz fahre, | brauche ich dann einen Schirm?",   // | : 1.4 s pause
   "Danke, das passt.",
+  "Nein, das heißt Melange.",
+  "Ja.",
 ];
 const GAP = 1.4;
 const shown = (line) => line.replace(" | ", " ");
@@ -247,6 +254,7 @@ function configure() {
   // empty: this server's /v1 (tools/serve.py passes it on to flash-voice lite on :8090, so no CORS is needed)
   vc.setAttribute("asr", asrUrl());
   if ($("asrmodel").value) vc.setAttribute("asr-model", $("asrmodel").value); else vc.removeAttribute("asr-model");
+  if ($("phones").value) vc.setAttribute("phones", $("phones").value); else vc.removeAttribute("phones");
 }
 // the speech recognition's models: an empty field gets whisper-1 if the server lists it (flash-voice lite), else the
 // first one (mlx-audio lists the models it has loaded, e.g. Cohere Transcribe)
@@ -281,9 +289,11 @@ $("go").onclick = async () => {
     log(`bereit (Ohr: ${i.where === "worker" ? "im Worker" : "im Hauptthread"}, VAD: ${i.vad === "level" ? "Pegel" : i.vad}, ` +
       `Entscheider: ${i.decider ?? "Pausen und Wortregeln"})`);
     if (mode === "sim") {
+      // the test speaker says "Melange" as the lexicon has it: an entry left by an earlier run goes first
+      if (vc.learned.words.get("Melange")) await (await vc.learned.ready()).remove("Melange");
       await sim.prepare();
       sim.run();
-      for (const b of document.querySelectorAll("#lines button, #play")) b.disabled = false;
+      for (const b of document.querySelectorAll("#lines button, #play, #fix")) b.disabled = false;
       log("Testsprecher bereit");
     }
   } catch (e) { log(`Start: ${e.message}`, "err"); $("go").disabled = false; }
@@ -311,6 +321,28 @@ $("play").onclick = async () => {
   } catch (e) { log(`Ablauf: ${e.message}`, "err"); }
   $("play").disabled = false;
 };
+// a correction of the pronunciation, start to end: the voice has "Melange" wrong, the test speaker says it right
+$("fix").onclick = async () => {
+  $("fix").disabled = true;
+  try {
+    const chat = vc.chat, c = await vc.learned.ready();
+    await until(() => chat.state === "listening");
+    const typed = await c.typed("Melange", "m ɛ l aˈ ŋ ɡ ə");
+    log(`falsch beigebracht: Melange = ${typed.phones ?? typed.error}`);
+    chat.say("Im Kaffeehaus bestellt man eine Melange.");
+    await until(() => chat.history.at(-1)?.content.includes("Melange") && chat.state === "listening");
+    sim.say(LINES[5]);
+    await until(() => c.state?.step === "confirm" && chat.state === "listening", 240000);
+    log(`Vorschlag: ${c.state.proposals.join("  |  ")}`);
+    sim.say(LINES[6]);
+    await until(() => !c.state && chat.state === "listening", 60000);
+    const kept = vc.learned.words.get("Melange");
+    log(kept?.from === "spoken" ? `gemerkt: Melange = ${kept.phones}` : "nicht gemerkt", kept?.from === "spoken" ? "" : "err");
+    window.vcLearned = vc.learned.words.lexicon();
+  } catch (e) { log(`Korrektur: ${e.message}`, "err"); }
+  $("fix").disabled = false;
+};
+vc.addEventListener("voice-chat-learned", (e) => log(`Meine Aussprachen: ${Object.keys(e.detail.words).join(", ") || "keine"}`));
 </script>
 </body>
 </html>

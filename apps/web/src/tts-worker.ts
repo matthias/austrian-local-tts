@@ -3,7 +3,7 @@
 //
 // Messages in and out: messages.ts (load, speak, cancel, phonemize -> status, ready, chunk, done, result, error).
 
-import { loadApptor, type ApptorModel, type Backend, type Dictionary, type Lexicon, type Ort } from "../../../core/src/apptor.ts";
+import { loadApptor, type ApptorModel, type Backend, type Dictionary, type Lexicon, type Ort, type Unit } from "../../../core/src/apptor.ts";
 import type { LoadInfo, LoadRequest, SpeakRequest, SpeakTotals, WorkerMessage, WorkerRequest } from "./messages.ts";
 import { CACHE, ORT_WASM } from "./tts-cache.ts";
 
@@ -134,6 +134,17 @@ onmessage = ({data}: MessageEvent<WorkerRequest>) => {
         const out: number[][] = [];
         for (const text of data.texts) out.push(await apptor!.ids(text, data.accent ?? 1));
         post({type: "result", id: data.id, ids: out});
+      }
+      else if (data.type === "read") {
+        const model = apptor!, accent = data.accent ?? 1;
+        for (const [word, phones] of Object.entries(data.set ?? {})) model.setWord(word, phones);
+        const words: Unit[][] = [], texts: {symbols: string[]; stress: number[]}[] = [];
+        for (const w of data.words ?? []) words.push(await model.reading(w, accent >= 0.5));
+        for (const t of data.texts ?? []) {
+          const pieces = await model.pieces(t, accent);
+          texts.push({symbols: pieces.flatMap((p) => p.symbols), stress: pieces.flatMap((p) => p.stress)});
+        }
+        post({type: "read", id: data.id, words, texts, phones: [...model.phones], vowels: [...model.vowels]});
       }
     } catch (e) {
       post({type: "error", id: "id" in data ? data.id : undefined, message: String((e as Error)?.message ?? e)});

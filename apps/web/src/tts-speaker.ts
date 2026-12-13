@@ -1,8 +1,8 @@
 // The voice chat's Speaker and AudioOut over this widget's own parts: the TTS worker (tts-worker.ts, ApptorModel.speak
 // piece by piece) and Player (gapless Web Audio, with a gain for ducking).
 import type { AudioOut, Speaker } from "../../../core/src/voice-chat/chat.ts";
-import type { Lexicon } from "../../../core/src/apptor.ts";
-import type { BackendChoice, ChunkMessage, LoadInfo, StatusMessage, WorkerMessage, WorkerRequest } from "./messages.ts";
+import { spellings, type Lexicon } from "../../../core/src/apptor.ts";
+import type { BackendChoice, ChunkMessage, LoadInfo, ReadMessage, ReadRequest, StatusMessage, WorkerMessage, WorkerRequest } from "./messages.ts";
 import { Player } from "./player.ts";
 
 // The model's speed input at the shown "1,0×" (tts-reader.ts BASE_SPEED).
@@ -23,7 +23,7 @@ async function lexicon(base: URL): Promise<Lexicon> {
   const merged: Lexicon = await fetch(new URL("data/lexicon-at.json", base)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   const out: Lexicon = {};
   for (const [w, phones] of Object.entries(merged)) if (!w.startsWith("_"))
-    for (const v of [w.toLowerCase(), w[0].toUpperCase() + w.slice(1).toLowerCase(), w.toUpperCase(), w]) out[v] = phones;
+    for (const v of spellings(w)) out[v] = phones;
   return out;
 }
 
@@ -49,13 +49,27 @@ export class WorkerSpeaker implements Speaker {
   private post(request: WorkerRequest, transfer: Transferable[] = []) { this.worker.postMessage(request, transfer); }
 
   /** base: the folder with models/, vendor/ and data/. Loads once. */
-  load({base, ep = "auto", vocos = true, dictionary = DICTIONARIES}: {base: URL; ep?: BackendChoice; vocos?: boolean; dictionary?: string}): Promise<LoadInfo> {
-    return this.loading ??= new Promise((resolve, reject) => {
+  load({base, ep = "auto", vocos = true, dictionary = DICTIONARIES, words = {}}:
+    {base: URL; ep?: BackendChoice; vocos?: boolean; dictionary?: string; /** the person's own words, over the lexicon */ words?: Lexicon}): Promise<LoadInfo> {
+    return this.loading ??= new Promise<LoadInfo>((resolve, reject) => {
       this.handlers.set("load", (m) => {
         if (m.type === "ready") resolve(m.info);
         else if (m.type === "error") { this.loading = null; reject(new Error(m.message)); }
       });
       lexicon(base).then((lex) => this.post({type: "load", base: base.href, ep, vocosEp: ep, vocos, lexicon: lex, dictionary}));
+    }).then((info) => (Object.keys(words).length ? this.read({set: words}).then(() => info) : info));
+  }
+
+  /** Asks the voice's front end (after load): lexicon entries set or taken back (set), then each of words as it is read
+   *  now, and the symbols of each of texts. */
+  read(request: Omit<ReadRequest, "type" | "id" | "accent">): Promise<ReadMessage> {
+    const id = `r${++this.seq}`;
+    return new Promise((resolve, reject) => {
+      this.handlers.set(id, (m) => {
+        this.handlers.delete(id);
+        if (m.type === "read") resolve(m); else reject(new Error(m.type === "error" ? m.message : m.type));
+      });
+      this.post({type: "read", id, accent: this.settings.accent, ...request});
     });
   }
 

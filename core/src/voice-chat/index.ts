@@ -6,3 +6,5 @@ export * from "./splitter.ts";
 export * from "./chat.ts";
 export * from "./backends.ts";
 export * from "./flash-turn.ts";
+export * from "./corrections.ts";
+export * from "../learned.ts";

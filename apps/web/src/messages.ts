@@ -1,5 +1,5 @@
 // The messages between the widget (tts-reader.ts) and its worker (tts-worker.ts). Types only.
-import type { Lexicon, PieceStats } from "../../../core/src/apptor.ts";
+import type { Lexicon, PieceStats, Unit } from "../../../core/src/apptor.ts";
 
 /** "auto": WebGPU if there is an adapter, else WASM */
 export type BackendChoice = "webgpu" | "wasm" | "auto";
@@ -29,7 +29,10 @@ export interface SpeakRequest {
 }
 export interface CancelRequest { type: "cancel"; id: string }
 export interface PhonemizeRequest { type: "phonemize"; id: string; texts: string[]; accent?: number }
-export type WorkerRequest = LoadRequest | SpeakRequest | CancelRequest | PhonemizeRequest;
+/** words: each as the voice reads it now; texts: their pieces (symbols and stress); set: lexicon entries set (phones)
+ *  or taken back (null) first */
+export interface ReadRequest { type: "read"; id: string; words?: string[]; texts?: string[]; set?: Record<string, string | null>; accent?: number }
+export type WorkerRequest = LoadRequest | SpeakRequest | CancelRequest | PhonemizeRequest | ReadRequest;
 
 /** What a load took: backends, file sizes, times. */
 export interface LoadInfo {
@@ -56,4 +59,5 @@ export interface ErrorMessage { type: "error"; id?: string; message: string }
 export interface ChunkMessage { type: "chunk"; id: string; index: number; text: string; audio: Float32Array; stats: ChunkStats; gap: number }
 export interface DoneMessage { type: "done"; id: string; stats: SpeakTotals | null }
 export interface ResultMessage { type: "result"; id: string; ids: number[][] }
-export type WorkerMessage = StatusMessage | ReadyMessage | ErrorMessage | ChunkMessage | DoneMessage | ResultMessage;
+export interface ReadMessage { type: "read"; id: string; words: Unit[][]; texts: {symbols: string[]; stress: number[]}[]; phones: string[]; vowels: string[] }
+export type WorkerMessage = StatusMessage | ReadyMessage | ErrorMessage | ChunkMessage | DoneMessage | ResultMessage | ReadMessage;

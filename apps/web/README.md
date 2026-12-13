@@ -111,6 +111,21 @@ start it from a shell that has it), speech recognition `/v1` (flash-voice lite o
 on this Mac `~/.local/share/austrian-local-tts/asr/start.sh` starts it with the model loaded). The
 page takes the speech recognition's model from its `/v1/models` (`whisper-1` if listed, else the first).
 
+A word the voice says wrongly can be corrected in the conversation (design: core/voice-chat.md, "Corrections"): she
+says "Nein, das heißt Melange.", the voice says the word back ("So: Melange?") and keeps it after her "Ja"; or she taps
+the word in an answer and says it alone, or types how it sounds. "Meine Aussprachen" under the conversation lists her
+words (hear, change, forget); they stay in this browser's localStorage (`voice-chat-learned-words`) and go to no
+server. Saying a word needs the phones service on the same machine, given by the attribute `phones`:
+
+```bash
+tools/measure/venv/bin/python tools/phones/serve.py
+```
+
+It answers on http://localhost:8782, reads facebook/wav2vec2-lv-60-espeak-cv-ft (1.26 GB) from the local Hugging Face
+cache at the first correction and drops it after five minutes without one. Without `phones`, typing still works;
+`learn="off"` switches corrections and the list off. Event `voice-chat-learned` (`{words}`) when the list changes. The
+test page has a field for the service and "Korrektur abspielen", which runs a correction with the test speaker.
+
 ## One-tag embed: `tts-reader-embed.js`
 
 For pages that cannot add a module or an element (CMS templates, the browser extension, a later WordPress plugin):
