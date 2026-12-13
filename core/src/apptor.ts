@@ -6,6 +6,7 @@
 
 import { spokenDates } from "./text.ts";
 import { abbreviations, austrianReadings, bareWord, splitCompounds } from "./g2p.ts";
+import { softenOvertones } from "./overtones.ts";
 
 import type * as Apptor from "./apptor-tts.d.ts";
 import type { G2PMeta, Lexicon, Ort, Piece, Unit, VoiceMeta } from "./apptor-tts.d.ts";
@@ -100,6 +101,8 @@ export interface SpeakOptions {
   pitch?: number;
   speed?: number;
   vocos?: boolean;
+  /** false: the overtones stay as the model makes them (overtones.ts); default true */
+  soften?: boolean;
   cancelled?: () => boolean | Promise<boolean>;
   /** gap: seconds of silence before this piece */
   onPiece: (audio: Float32Array, sentence: string, stats: PieceStats, gap: number) => void;
@@ -125,7 +128,7 @@ export class ApptorModel {
 
   /** Voice.speak, one sentence at a time: onPiece(audio, text, stats, gap) for every piece. cancelled() may return a
    *  promise (the worker's lets queued messages in first); it is asked before every piece and before Vocos. */
-  async speak(text: string, {voice = 0, accent = 1, melody = 1, pitch = 0, speed = 1, vocos = true, cancelled = () => false, onPiece}: SpeakOptions): Promise<void> {
+  async speak(text: string, {voice = 0, accent = 1, melody = 1, pitch = 0, speed = 1, vocos = true, soften = true, cancelled = () => false, onPiece}: SpeakOptions): Promise<void> {
     const T = this.ort.Tensor, f = (v: number) => new T("float32", Float32Array.of(v), [1]);
     const austrian = accent >= 0.5;
     // dates first: "3. März" must not be cut after "3."; a one- or two-digit number with a dot inside a sentence is an ordinal
@@ -155,6 +158,7 @@ export class ApptorModel {
             a_real: copy(k.a_real), a_imag: copy(k.a_imag), synth: copy(k.synth)})).output.data as Float32Array;
           audio = out.slice(0, Math.min(out.length, audio.length));
         }
+        if (soften) audio = softenOvertones(audio, this.sampleRate);   // less metallic; its time counts as Vocos time
         const t3 = performance.now();
         audio = this.trimTail(audio, this.sampleRate);
         let peak = 0; for (const v of audio) peak = Math.max(peak, Math.abs(v));
