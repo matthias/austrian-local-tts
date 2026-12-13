@@ -217,14 +217,18 @@ const debug = console.debug;
 console.debug = (...a) => { if (typeof a[0] === "string") ear(a[0]); debug(...a); };
 
 // ---------------------------------------------------------------- start
-$("list").onclick = async () => {
+// fills the model list; an empty model field gets the first model that is not for embeddings
+const listModels = async () => {
   try {
     const j = await (await fetch($("llm").value.replace(/\/$/, "") + "/models")).json();
     $("models").replaceChildren(...j.data.map((m) => Object.assign(document.createElement("option"), {value: m.id})));
-    if (!$("model").value && j.data[0]) $("model").value = j.data[0].id;
-    log(`${j.data.length} Modelle`);
+    const chat = j.data.find((m) => !/embed/i.test(m.id));
+    if (!$("model").value && chat) $("model").value = chat.id;
+    log(`${j.data.length} Modelle${chat ? `, ${$("model").value}` : ""}`);
   } catch (e) { log(`Modelle: ${e.message}`, "err"); }
+  configure();
 };
+$("list").onclick = listModels;
 // The element is set up from the form at once and on every change, so its own button (the microphone) starts the same
 // conversation as "Gespräch beginnen". It reads these on its first start.
 function configure() {
@@ -239,12 +243,15 @@ function configure() {
   // empty: this server's /v1 (tools/serve.py passes it on to flash-voice lite on :8090, so no CORS is needed)
   vc.setAttribute("asr", $("asr").value || new URL("/v1", location.href).href);
 }
+const useLlm = () => document.querySelector("input[name=dlg]:checked").value === "llm";
 configure();
+if (useLlm()) listModels();
 for (const t of ["change", "input"]) document.querySelector("aside").addEventListener(t, configure);
+for (const r of document.querySelectorAll("input[name=dlg]")) r.addEventListener("change", () => { if (useLlm() && !$("model").value) listModels(); });
 $("go").onclick = async () => {
   $("go").disabled = true;
   const mode = document.querySelector("input[name=inp]:checked").value;
-  configure();
+  if (useLlm() && !$("model").value) await listModels(); else configure();
   if (mode === "sim") vc.recognizer = sim.recognizer;
   try {
     log("lädt …");
