@@ -18,7 +18,16 @@ public enum SpokenAudioSession {
     public static func deactivate() throws {
         try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
+
+    /// .playAndRecord / .voiceChat for the voice chat (ChatAudio): microphone and loudspeaker at once, with the
+    /// system's echo cancellation, on the loudspeaker rather than the earpiece.
+    public static func activateForChat() throws {
+        let s = AVAudioSession.sharedInstance()
+        try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
+        try s.setActive(true)
+    }
     #else
+    public static func activateForChat() throws {}
     public static func activate(duckOthers: Bool = true) throws {}
     public static func deactivate() throws {}
     #endif

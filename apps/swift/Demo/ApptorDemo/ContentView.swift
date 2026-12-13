@@ -16,11 +16,13 @@ Nach einem Topfenstrudel geht es über die Mariahilferstraße zum Stephansdom. D
 
 struct ContentView: View {
     @StateObject private var voice = VoiceModel()
+    @State private var chat = false
 
     var body: some View {
         Group {
             if let player = voice.player {
-                ReaderView(player: player)
+                if chat { ChatScreen(tts: player.tts) { chat = false } }
+                else { ReaderView(player: player) { chat = true } }
             } else {
                 ProgressView(voice.status).padding()
             }
@@ -31,9 +33,24 @@ struct ContentView: View {
 
 struct ReaderView: View {
     @ObservedObject var player: SpeechPlayer
+    /// to the voice chat (ChatView.swift)
+    var openChat: () -> Void = {}
     @State private var text = article
     @State private var editing = false
     @State private var settings = VoiceSettings()          // male, tempo 1,0×, as the web widget
+    /// apptor male or female, or the system's voice (SystemVoice.swift)
+    @State private var voice = DemoVoice.apptor(.male)
+    @StateObject private var system = SystemReader()
+
+    private var usesSystem: Bool { voice == .system }
+    private var state: SpeechPlayer.State { usesSystem ? system.state : player.state }
+    private var currentSentence: Int? { usesSystem ? system.currentSentence : player.currentSentence }
+    private var playingSentences: [Sentence] { usesSystem ? system.sentences : player.sentences }
+
+    private func stopBoth() {
+        player.stop()
+        system.stop()
+    }
 
     var body: some View {
         #if os(macOS)
@@ -92,11 +109,12 @@ struct ReaderView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Button(editing ? "Fertig" : "Text bearbeiten") {
-                    if !editing { player.stop() }
+                    if !editing { stopBoth() }
                     editing.toggle()
                 }
+                Button { stopBoth(); openChat() } label: { Label("Gespräch", systemImage: "bubble.left.and.bubble.right") }
                 Spacer()
-                if let d = player.firstAudioDelay {
+                if !usesSystem, let d = player.firstAudioDelay {
                     Text(String(format: "erstes Audio nach %.0f ms", d * 1000)).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -110,7 +128,7 @@ struct ReaderView: View {
     }
 
     private var shownSentences: [Sentence] {
-        player.sentences.isEmpty ? player.tts.sentences(in: text) : player.sentences
+        playingSentences.isEmpty ? player.tts.sentences(in: text) : playingSentences
     }
 
     private var sentenceList: some View {
@@ -123,7 +141,7 @@ struct ReaderView: View {
                             .padding(.horizontal, 6).padding(.vertical, 3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 6)
-                                .fill(player.currentSentence == s.index ? Color.yellow.opacity(0.35) : Color.clear))
+                                .fill(currentSentence == s.index ? Color.yellow.opacity(0.35) : Color.clear))
                             .padding(.top, s.pauseBefore > 0.3 ? 12 : 0)
                             .contentShape(Rectangle())
                             .onTapGesture { readFrom(s.index) }
@@ -132,18 +150,29 @@ struct ReaderView: View {
                 }
                 .padding(12)
             }
-            .onChange(of: player.currentSentence) { _, i in
+            .onChange(of: currentSentence) { _, i in
                 if let i { withAnimation { proxy.scrollTo(i, anchor: .center) } }
             }
         }
     }
 
     private func readFrom(_ index: Int) {
-        if player.sentences.isEmpty || player.state == .idle || player.state == .finished {
-            player.settings = settings
-            player.play(text, from: index)
+        if playingSentences.isEmpty || state == .idle || state == .finished {
+            start(from: index)
+        } else if usesSystem {
+            system.jump(to: index)
         } else {
             player.jump(to: index)
+        }
+    }
+
+    private func start(from index: Int = 0) {
+        try? SpokenAudioSession.activate()
+        if usesSystem {
+            system.play(player.tts.sentences(in: text), from: index, settings: settings)
+        } else {
+            player.settings = settings
+            player.play(text, from: index)
         }
     }
 
@@ -159,29 +188,36 @@ struct ReaderView: View {
     private var transport: some View {
         HStack {
             Button(action: playPause) {
-                Label(player.state == .playing ? "Pause" : player.state == .paused ? "Weiter" : "Vorlesen",
-                      systemImage: player.state == .playing ? "pause.fill" : "play.fill")
+                Label(state == .playing ? "Pause" : state == .paused ? "Weiter" : "Vorlesen",
+                      systemImage: state == .playing ? "pause.fill" : "play.fill")
                     .frame(minWidth: 110)
             }
             .buttonStyle(.borderedProminent)
-            Button("Stopp", systemImage: "stop.fill") { player.stop() }.disabled(player.state == .idle)
+            Button("Stopp", systemImage: "stop.fill") { stopBoth() }.disabled(state == .idle)
         }
     }
 
     private var voiceSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Stimme", selection: Binding(get: { settings.speaker }, set: { setSpeaker($0) })) {
-                Text("männlich").tag(Speaker.male)
-                Text("weiblich").tag(Speaker.female)
+            Picker("Stimme", selection: Binding(get: { voice }, set: { setVoice($0) })) {
+                ForEach(DemoVoice.all, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
             tempo
-            slider("Akzent", \.accent, 0...1, 0.05, percent: true)
-            slider("Melodie", \.melody, 0.2...1.5, 0.05)
+            if !usesSystem {
+                slider("Akzent", \.accent, 0...1, 0.05, percent: true)
+                slider("Melodie", \.melody, 0.2...1.5, 0.05)
+            }
             slider("Tonhöhe (Halbtöne)", \.pitch, -6...6, 0.5)
-            Toggle("Vocos-Nachfilter", isOn: Binding(get: { settings.vocos }, set: { settings.vocos = $0; apply() }))
+            if !usesSystem {
+                Toggle("Vocos-Nachfilter", isOn: Binding(get: { settings.vocos }, set: { settings.vocos = $0; apply() }))
+            }
             Button("Standard der Stimme") { setSpeaker(settings.speaker) }
-            if case let .failed(message) = player.state { Text(message).foregroundStyle(.red).font(.caption) }
+            if case let .failed(message) = state { Text(message).foregroundStyle(.red).font(.caption) }
+            if usesSystem {
+                Text("Stimme: \(SystemVoice.best()?.name ?? "System") von Apple, Systemstimme (de-DE). Laden: Einstellungen, Bedienungshilfen, Vorlesen & Sprechen, Systemstimme, Stimmen verwalten.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             Text("Synthetische Stimme. Tippe auf einen Satz, um dort weiterzulesen.")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Stimme: [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) von [apptor](https://apptor.at) (Apache-2.0, Vocos MIT) · ONNX Runtime (Microsoft, MIT) · Wörterbücher: Wiktionary (CC BY-SA 4.0), CMU Pronouncing Dictionary (BSD), SALB Leo (BSD) · [austrian-local-tts](https://github.com/matthias/austrian-local-tts)")
@@ -246,17 +282,26 @@ struct ReaderView: View {
         apply()
     }
 
-    private func apply() { player.update(settings) }
+    private func apply() {
+        if usesSystem { system.update(settings) } else { player.update(settings) }
+    }
+
+    private func setVoice(_ v: DemoVoice) {
+        guard v != voice else { return }
+        let wasPlaying = state == .playing, at = currentSentence ?? 0
+        stopBoth()
+        voice = v
+        if case let .apptor(speaker) = v { setSpeaker(speaker) }
+        if wasPlaying { start(from: at) }
+    }
 
     private func playPause() {
-        switch player.state {
-        case .playing: player.pause()
-        case .paused: player.resume()
+        switch state {
+        case .playing: if usesSystem { system.pause() } else { player.pause() }
+        case .paused: if usesSystem { system.resume() } else { player.resume() }
         default:
             editing = false
-            try? SpokenAudioSession.activate()
-            player.settings = settings
-            player.play(text)
+            start()
         }
     }
 }

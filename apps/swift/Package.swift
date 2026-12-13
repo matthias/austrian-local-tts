@@ -10,6 +10,7 @@ let package = Package(
     products: [
         .library(name: "ApptorTTS", targets: ["ApptorTTS"]),
         .executable(name: "apptor-say", targets: ["apptor-say"]),
+        .executable(name: "apptor-chat", targets: ["apptor-chat"]),
     ],
     targets: [
         .binaryTarget(name: "onnxruntime", path: "Vendor/onnxruntime.xcframework"),
@@ -20,6 +21,7 @@ let package = Package(
                             .linkedFramework("CoreML", .when(platforms: [.iOS]))]
         ),
         .executableTarget(name: "apptor-say", dependencies: ["ApptorTTS"]),
+        .executableTarget(name: "apptor-chat", dependencies: ["ApptorTTS"]),
         .testTarget(name: "ApptorTTSTests", dependencies: ["ApptorTTS"]),   // reads core/tests/ of this repository
     ]
 )

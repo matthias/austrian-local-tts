@@ -1,0 +1,990 @@
+{
+ "clean": [
+  {
+   "text": "Ein Sonntag in Wien bietet viele Möglichkeiten. Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren.",
+   "clean": "Ein Sonntag in Wien bietet viele Möglichkeiten. Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren."
+  },
+  {
+   "text": "Na klar, das geht! Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen; der Eintritt kostet ca. 12 Euro.",
+   "clean": "Na klar, das geht! Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen; der Eintritt kostet ca. 12 Euro."
+  },
+  {
+   "text": "Das kommt darauf an, z. B. auf das Wetter. Dr. Huber meint: lieber früh losgehen. Usw. usf.",
+   "clean": "Das kommt darauf an, z. B. auf das Wetter. Dr. Huber meint: lieber früh losgehen. Usw. usf."
+  },
+  {
+   "text": "# Rezept\n\nDu brauchst:\n- 250 g Mehl\n- 3 Eier\n1. Alles verrühren.\n2. Eine Stunde rasten lassen.\n\nDann **langsam** backen.",
+   "clean": "Rezept Du brauchst: 250 g Mehl 3 Eier Alles verrühren. Eine Stunde rasten lassen. Dann langsam backen."
+  },
+  {
+   "text": "So geht es:\n```python\nprint('hallo')\n```\nDas gibt hallo aus. Mehr steht auf [der Seite](https://example.com/doku) oder unter https://example.org.",
+   "clean": "So geht es: Das gibt hallo aus. Mehr steht auf der Seite oder unter"
+  },
+  {
+   "text": "Ja.",
+   "clean": "Ja."
+  },
+  {
+   "text": "Gerne, ich erkläre es kurz, und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte, die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht.",
+   "clean": "Gerne, ich erkläre es kurz, und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte, die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht."
+  },
+  {
+   "text": "Der Zug fährt um 7:45 ab – Gleis 3; nimm den Ausgang Mariahilfer Straße. Karl V. regierte von 1519 bis 1556. Passt das? 😀 Super!",
+   "clean": "Der Zug fährt um 7:45 ab – Gleis 3; nimm den Ausgang Mariahilfer Straße. Karl V. regierte von 1519 bis 1556. Passt das? Super!"
+  },
+  {
+   "text": "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt",
+   "clean": "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt"
+  },
+  {
+   "text": "Text davor.\n```\nfolgt ein Block ohne Ende",
+   "clean": "Text davor."
+  },
+  {
+   "text": "| Tag | Wetter |\n|---|---|\n| Mo | Regen |\n\n> Zitat: _Es wird schön._ ~Oder~ `nicht`.",
+   "clean": "Tag Wetter ------ Mo Regen Zitat: Es wird schön. Oder nicht."
+  },
+  {
+   "text": "Erstens: früh aufstehen. Zweitens: Kaffee! Drittens … na ja, der Rest ergibt sich; versprochen.",
+   "clean": "Erstens: früh aufstehen. Zweitens: Kaffee! Drittens … na ja, der Rest ergibt sich; versprochen."
+  }
+ ],
+ "split": [
+  {
+   "text": "Ein Sonntag in Wien bietet viele Möglichkeiten. Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren.",
+   "chunk": 1,
+   "pieces": [
+    "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+    "Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren."
+   ]
+  },
+  {
+   "text": "Ein Sonntag in Wien bietet viele Möglichkeiten. Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren.",
+   "chunk": 5,
+   "pieces": [
+    "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+    "Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren."
+   ]
+  },
+  {
+   "text": "Ein Sonntag in Wien bietet viele Möglichkeiten. Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren.",
+   "chunk": 13,
+   "pieces": [
+    "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+    "Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren."
+   ]
+  },
+  {
+   "text": "Ein Sonntag in Wien bietet viele Möglichkeiten. Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren.",
+   "chunk": 1000,
+   "pieces": [
+    "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+    "Man kann zum Beispiel ein Konzert besuchen oder durch die Altstadt spazieren."
+   ]
+  },
+  {
+   "text": "Na klar, das geht! Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen; der Eintritt kostet ca. 12 Euro.",
+   "chunk": 1,
+   "pieces": [
+    "Na klar, das geht!",
+    "Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen;",
+    "der Eintritt kostet ca. 12 Euro."
+   ]
+  },
+  {
+   "text": "Na klar, das geht! Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen; der Eintritt kostet ca. 12 Euro.",
+   "chunk": 5,
+   "pieces": [
+    "Na klar, das geht!",
+    "Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen;",
+    "der Eintritt kostet ca. 12 Euro."
+   ]
+  },
+  {
+   "text": "Na klar, das geht! Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen; der Eintritt kostet ca. 12 Euro.",
+   "chunk": 13,
+   "pieces": [
+    "Na klar, das geht!",
+    "Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen;",
+    "der Eintritt kostet ca. 12 Euro."
+   ]
+  },
+  {
+   "text": "Na klar, das geht! Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen; der Eintritt kostet ca. 12 Euro.",
+   "chunk": 1000,
+   "pieces": [
+    "Na klar, das geht!",
+    "Am 8. Oktober 2026 hat das Museum von 10 bis 18 Uhr offen;",
+    "der Eintritt kostet ca. 12 Euro."
+   ]
+  },
+  {
+   "text": "Das kommt darauf an, z. B. auf das Wetter. Dr. Huber meint: lieber früh losgehen. Usw. usf.",
+   "chunk": 1,
+   "pieces": [
+    "Das kommt darauf an, z. B. auf das Wetter.",
+    "Dr. Huber meint:",
+    "lieber früh losgehen.",
+    "Usw. usf."
+   ]
+  },
+  {
+   "text": "Das kommt darauf an, z. B. auf das Wetter. Dr. Huber meint: lieber früh losgehen. Usw. usf.",
+   "chunk": 5,
+   "pieces": [
+    "Das kommt darauf an, z. B. auf das Wetter.",
+    "Dr. Huber meint:",
+    "lieber früh losgehen.",
+    "Usw. usf."
+   ]
+  },
+  {
+   "text": "Das kommt darauf an, z. B. auf das Wetter. Dr. Huber meint: lieber früh losgehen. Usw. usf.",
+   "chunk": 13,
+   "pieces": [
+    "Das kommt darauf an, z. B. auf das Wetter.",
+    "Dr. Huber meint:",
+    "lieber früh losgehen.",
+    "Usw. usf."
+   ]
+  },
+  {
+   "text": "Das kommt darauf an, z. B. auf das Wetter. Dr. Huber meint: lieber früh losgehen. Usw. usf.",
+   "chunk": 1000,
+   "pieces": [
+    "Das kommt darauf an, z. B. auf das Wetter.",
+    "Dr. Huber meint:",
+    "lieber früh losgehen.",
+    "Usw. usf."
+   ]
+  },
+  {
+   "text": "# Rezept\n\nDu brauchst:\n- 250 g Mehl\n- 3 Eier\n1. Alles verrühren.\n2. Eine Stunde rasten lassen.\n\nDann **langsam** backen.",
+   "chunk": 1,
+   "pieces": [
+    "Rezept.",
+    "Du brauchst:",
+    "250 g Mehl",
+    "3 Eier",
+    "Alles verrühren.",
+    "Eine Stunde rasten lassen.",
+    "Dann langsam backen."
+   ]
+  },
+  {
+   "text": "# Rezept\n\nDu brauchst:\n- 250 g Mehl\n- 3 Eier\n1. Alles verrühren.\n2. Eine Stunde rasten lassen.\n\nDann **langsam** backen.",
+   "chunk": 5,
+   "pieces": [
+    "Rezept.",
+    "Du brauchst:",
+    "250 g Mehl",
+    "3 Eier",
+    "Alles verrühren.",
+    "Eine Stunde rasten lassen.",
+    "Dann langsam backen."
+   ]
+  },
+  {
+   "text": "# Rezept\n\nDu brauchst:\n- 250 g Mehl\n- 3 Eier\n1. Alles verrühren.\n2. Eine Stunde rasten lassen.\n\nDann **langsam** backen.",
+   "chunk": 13,
+   "pieces": [
+    "Rezept.",
+    "Du brauchst:",
+    "250 g Mehl",
+    "3 Eier",
+    "Alles verrühren.",
+    "Eine Stunde rasten lassen.",
+    "Dann langsam backen."
+   ]
+  },
+  {
+   "text": "# Rezept\n\nDu brauchst:\n- 250 g Mehl\n- 3 Eier\n1. Alles verrühren.\n2. Eine Stunde rasten lassen.\n\nDann **langsam** backen.",
+   "chunk": 1000,
+   "pieces": [
+    "Rezept.",
+    "Du brauchst:",
+    "250 g Mehl",
+    "3 Eier",
+    "Alles verrühren.",
+    "Eine Stunde rasten lassen.",
+    "Dann langsam backen."
+   ]
+  },
+  {
+   "text": "So geht es:\n```python\nprint('hallo')\n```\nDas gibt hallo aus. Mehr steht auf [der Seite](https://example.com/doku) oder unter https://example.org.",
+   "chunk": 1,
+   "pieces": [
+    "So geht es:",
+    "Das gibt hallo aus.",
+    "Mehr steht auf der Seite oder unter"
+   ]
+  },
+  {
+   "text": "So geht es:\n```python\nprint('hallo')\n```\nDas gibt hallo aus. Mehr steht auf [der Seite](https://example.com/doku) oder unter https://example.org.",
+   "chunk": 5,
+   "pieces": [
+    "So geht es:",
+    "Das gibt hallo aus.",
+    "Mehr steht auf der Seite oder unter"
+   ]
+  },
+  {
+   "text": "So geht es:\n```python\nprint('hallo')\n```\nDas gibt hallo aus. Mehr steht auf [der Seite](https://example.com/doku) oder unter https://example.org.",
+   "chunk": 13,
+   "pieces": [
+    "So geht es:",
+    "Das gibt hallo aus.",
+    "Mehr steht auf der Seite oder unter"
+   ]
+  },
+  {
+   "text": "So geht es:\n```python\nprint('hallo')\n```\nDas gibt hallo aus. Mehr steht auf [der Seite](https://example.com/doku) oder unter https://example.org.",
+   "chunk": 1000,
+   "pieces": [
+    "So geht es:",
+    "Das gibt hallo aus.",
+    "Mehr steht auf der Seite oder unter"
+   ]
+  },
+  {
+   "text": "Ja.",
+   "chunk": 1,
+   "pieces": [
+    "Ja."
+   ]
+  },
+  {
+   "text": "Ja.",
+   "chunk": 5,
+   "pieces": [
+    "Ja."
+   ]
+  },
+  {
+   "text": "Ja.",
+   "chunk": 13,
+   "pieces": [
+    "Ja."
+   ]
+  },
+  {
+   "text": "Ja.",
+   "chunk": 1000,
+   "pieces": [
+    "Ja."
+   ]
+  },
+  {
+   "text": "Gerne, ich erkläre es kurz, und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte, die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht.",
+   "chunk": 1,
+   "pieces": [
+    "Gerne, ich erkläre es kurz,",
+    "und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte,",
+    "die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht."
+   ]
+  },
+  {
+   "text": "Gerne, ich erkläre es kurz, und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte, die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht.",
+   "chunk": 5,
+   "pieces": [
+    "Gerne, ich erkläre es kurz,",
+    "und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte,",
+    "die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht."
+   ]
+  },
+  {
+   "text": "Gerne, ich erkläre es kurz, und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte, die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht.",
+   "chunk": 13,
+   "pieces": [
+    "Gerne, ich erkläre es kurz,",
+    "und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte,",
+    "die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht."
+   ]
+  },
+  {
+   "text": "Gerne, ich erkläre es kurz, und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte, die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht.",
+   "chunk": 1000,
+   "pieces": [
+    "Gerne, ich erkläre es kurz,",
+    "und zwar so, dass es auch ohne Vorwissen verständlich bleibt, denn der Stephansdom hat eine lange Geschichte,",
+    "die im zwölften Jahrhundert beginnt, über viele Umbauten führt und bis heute nicht abgeschlossen ist, weil immer irgendwo ein Gerüst steht."
+   ]
+  },
+  {
+   "text": "Der Zug fährt um 7:45 ab – Gleis 3; nimm den Ausgang Mariahilfer Straße. Karl V. regierte von 1519 bis 1556. Passt das? 😀 Super!",
+   "chunk": 1,
+   "pieces": [
+    "Der Zug fährt um 7:45 ab – Gleis 3;",
+    "nimm den Ausgang Mariahilfer Straße.",
+    "Karl V. regierte von 1519 bis 1556.",
+    "Passt das? Super!"
+   ]
+  },
+  {
+   "text": "Der Zug fährt um 7:45 ab – Gleis 3; nimm den Ausgang Mariahilfer Straße. Karl V. regierte von 1519 bis 1556. Passt das? 😀 Super!",
+   "chunk": 5,
+   "pieces": [
+    "Der Zug fährt um 7:45 ab – Gleis 3;",
+    "nimm den Ausgang Mariahilfer Straße.",
+    "Karl V. regierte von 1519 bis 1556.",
+    "Passt das? Super!"
+   ]
+  },
+  {
+   "text": "Der Zug fährt um 7:45 ab – Gleis 3; nimm den Ausgang Mariahilfer Straße. Karl V. regierte von 1519 bis 1556. Passt das? 😀 Super!",
+   "chunk": 13,
+   "pieces": [
+    "Der Zug fährt um 7:45 ab – Gleis 3;",
+    "nimm den Ausgang Mariahilfer Straße.",
+    "Karl V. regierte von 1519 bis 1556.",
+    "Passt das? Super!"
+   ]
+  },
+  {
+   "text": "Der Zug fährt um 7:45 ab – Gleis 3; nimm den Ausgang Mariahilfer Straße. Karl V. regierte von 1519 bis 1556. Passt das? 😀 Super!",
+   "chunk": 1000,
+   "pieces": [
+    "Der Zug fährt um 7:45 ab – Gleis 3;",
+    "nimm den Ausgang Mariahilfer Straße.",
+    "Karl V. regierte von 1519 bis 1556.",
+    "Passt das? Super!"
+   ]
+  },
+  {
+   "text": "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt",
+   "chunk": 1,
+   "pieces": [
+    "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte",
+    "weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt"
+   ]
+  },
+  {
+   "text": "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt",
+   "chunk": 5,
+   "pieces": [
+    "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte",
+    "weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt"
+   ]
+  },
+  {
+   "text": "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt",
+   "chunk": 13,
+   "pieces": [
+    "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte",
+    "weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt"
+   ]
+  },
+  {
+   "text": "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt",
+   "chunk": 1000,
+   "pieces": [
+    "Ohne Punkt und Komma einfach immer weiter reden bis der Satz irgendwann wirklich sehr lang geworden ist und keine Pause mehr kommt an der man ihn teilen könnte",
+    "weil nirgends ein Zeichen steht das eine Pause anzeigt und der Sprecher deshalb selbst entscheiden muss wo er Luft holt"
+   ]
+  },
+  {
+   "text": "Text davor.\n```\nfolgt ein Block ohne Ende",
+   "chunk": 1,
+   "pieces": [
+    "Text davor."
+   ]
+  },
+  {
+   "text": "Text davor.\n```\nfolgt ein Block ohne Ende",
+   "chunk": 5,
+   "pieces": [
+    "Text davor."
+   ]
+  },
+  {
+   "text": "Text davor.\n```\nfolgt ein Block ohne Ende",
+   "chunk": 13,
+   "pieces": [
+    "Text davor."
+   ]
+  },
+  {
+   "text": "Text davor.\n```\nfolgt ein Block ohne Ende",
+   "chunk": 1000,
+   "pieces": [
+    "Text davor."
+   ]
+  },
+  {
+   "text": "| Tag | Wetter |\n|---|---|\n| Mo | Regen |\n\n> Zitat: _Es wird schön._ ~Oder~ `nicht`.",
+   "chunk": 1,
+   "pieces": [
+    "Tag Wetter",
+    "------",
+    "Mo Regen",
+    "Zitat: Es wird schön. Oder nicht."
+   ]
+  },
+  {
+   "text": "| Tag | Wetter |\n|---|---|\n| Mo | Regen |\n\n> Zitat: _Es wird schön._ ~Oder~ `nicht`.",
+   "chunk": 5,
+   "pieces": [
+    "Tag Wetter",
+    "------",
+    "Mo Regen",
+    "Zitat: Es wird schön. Oder nicht."
+   ]
+  },
+  {
+   "text": "| Tag | Wetter |\n|---|---|\n| Mo | Regen |\n\n> Zitat: _Es wird schön._ ~Oder~ `nicht`.",
+   "chunk": 13,
+   "pieces": [
+    "Tag Wetter",
+    "------",
+    "Mo Regen",
+    "Zitat: Es wird schön. Oder nicht."
+   ]
+  },
+  {
+   "text": "| Tag | Wetter |\n|---|---|\n| Mo | Regen |\n\n> Zitat: _Es wird schön._ ~Oder~ `nicht`.",
+   "chunk": 1000,
+   "pieces": [
+    "Tag Wetter",
+    "------",
+    "Mo Regen",
+    "Zitat: Es wird schön. Oder nicht."
+   ]
+  },
+  {
+   "text": "Erstens: früh aufstehen. Zweitens: Kaffee! Drittens … na ja, der Rest ergibt sich; versprochen.",
+   "chunk": 1,
+   "pieces": [
+    "Erstens:",
+    "früh aufstehen.",
+    "Zweitens:",
+    "Kaffee!",
+    "Drittens … na ja, der Rest ergibt sich; versprochen."
+   ]
+  },
+  {
+   "text": "Erstens: früh aufstehen. Zweitens: Kaffee! Drittens … na ja, der Rest ergibt sich; versprochen.",
+   "chunk": 5,
+   "pieces": [
+    "Erstens:",
+    "früh aufstehen.",
+    "Zweitens:",
+    "Kaffee!",
+    "Drittens … na ja, der Rest ergibt sich; versprochen."
+   ]
+  },
+  {
+   "text": "Erstens: früh aufstehen. Zweitens: Kaffee! Drittens … na ja, der Rest ergibt sich; versprochen.",
+   "chunk": 13,
+   "pieces": [
+    "Erstens:",
+    "früh aufstehen.",
+    "Zweitens:",
+    "Kaffee!",
+    "Drittens … na ja, der Rest ergibt sich; versprochen."
+   ]
+  },
+  {
+   "text": "Erstens: früh aufstehen. Zweitens: Kaffee! Drittens … na ja, der Rest ergibt sich; versprochen.",
+   "chunk": 1000,
+   "pieces": [
+    "Erstens:",
+    "früh aufstehen.",
+    "Zweitens:",
+    "Kaffee!",
+    "Drittens … na ja, der Rest ergibt sich; versprochen."
+   ]
+  }
+ ],
+ "phrases": [
+  {
+   "text": "Mhm.",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "ja genau",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "Okay, alles klar!",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "jo eh",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "Ja, aber warte kurz",
+   "backchannel": false,
+   "junk": false
+  },
+  {
+   "text": "Stopp",
+   "backchannel": false,
+   "junk": false
+  },
+  {
+   "text": "Danke",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "Nein",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "na ja",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "Aha?",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "Untertitel der Amara.org-Community",
+   "backchannel": false,
+   "junk": true
+  },
+  {
+   "text": "Vielen Dank.",
+   "backchannel": false,
+   "junk": true
+  },
+  {
+   "text": "Vielen Dank für die Auskunft",
+   "backchannel": false,
+   "junk": false
+  },
+  {
+   "text": "Thanks for watching!",
+   "backchannel": false,
+   "junk": true
+  },
+  {
+   "text": "Tschüss",
+   "backchannel": false,
+   "junk": true
+  },
+  {
+   "text": "…",
+   "backchannel": false,
+   "junk": false
+  },
+  {
+   "text": "",
+   "backchannel": false,
+   "junk": false
+  },
+  {
+   "text": "Wie spät ist es?",
+   "backchannel": false,
+   "junk": false
+  },
+  {
+   "text": "MHM MHM",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "genau, richtig",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "I see",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "uh-huh",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "ok",
+   "backchannel": true,
+   "junk": false
+  },
+  {
+   "text": "okay dann erzähl weiter",
+   "backchannel": false,
+   "junk": false
+  }
+ ],
+ "echoes": [
+  {
+   "heard": "bietet viele Möglichkeiten",
+   "said": "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+   "echo": true
+  },
+  {
+   "heard": "Stopp, warte kurz",
+   "said": "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+   "echo": false
+  },
+  {
+   "heard": "Wien bietet aber wenig",
+   "said": "Ein Sonntag in Wien bietet viele Möglichkeiten.",
+   "echo": false
+  },
+  {
+   "heard": "",
+   "said": "Ein Sonntag in Wien.",
+   "echo": false
+  },
+  {
+   "heard": "Ein Sonntag",
+   "said": "",
+   "echo": false
+  },
+  {
+   "heard": "EIN SONNTAG, in Wien!",
+   "said": "Ein Sonntag in Wien.",
+   "echo": true
+  }
+ ],
+ "turns": [
+  {
+   "text": "Ich wollte noch sagen, dass",
+   "normalized": "Ich wollte noch sagen dass"
+  },
+  {
+   "text": "Wie spät ist es?",
+   "normalized": "Wie spät ist es?"
+  },
+  {
+   "text": "Ja – genau: das „Ding“ da (also das).",
+   "normalized": "Ja genau das Ding da also das"
+  },
+  {
+   "text": "  Passt das so ?  ",
+   "normalized": "Passt das so?"
+  },
+  {
+   "text": "...",
+   "normalized": ""
+  },
+  {
+   "text": "Grüß Gott! Was kann man in Wien unternehmen",
+   "normalized": "Grüß Gott Was kann man in Wien unternehmen"
+  }
+ ],
+ "pairs": [
+  {
+   "a": "turn",
+   "b": "Wie spät ist es?",
+   "ids": [
+    2,
+    5862,
+    3,
+    8255,
+    12179,
+    5171,
+    772,
+    681,
+    35,
+    3
+   ]
+  },
+  {
+   "a": "turn",
+   "b": "Ich wollte noch sagen dass",
+   "ids": [
+    2,
+    5862,
+    3,
+    6943,
+    12005,
+    1453,
+    32015,
+    1333,
+    3
+   ]
+  },
+  {
+   "a": "barge …der Stephansdom ist eine bedeutende Kirche in Wien",
+   "b": "Stopp, warte kurz!",
+   "ids": [
+    2,
+    5451,
+    948,
+    1,
+    603,
+    11707,
+    30009,
+    1072,
+    772,
+    825,
+    29671,
+    2774,
+    591,
+    2992,
+    3,
+    10689,
+    864,
+    16,
+    809,
+    699,
+    7125,
+    5,
+    3
+   ]
+  },
+  {
+   "a": "turn",
+   "b": "Donaudampfschifffahrtsgesellschaftskapitän Übergrößenträger naïve café 東京 x\u0000y​z",
+   "ids": [
+    2,
+    5862,
+    3,
+    14718,
+    11912,
+    21030,
+    18208,
+    8925,
+    30337,
+    8025,
+    10264,
+    600,
+    6712,
+    20070,
+    31151,
+    832,
+    32724,
+    614,
+    617,
+    9959,
+    1016,
+    12934,
+    1,
+    1,
+    91,
+    642,
+    779,
+    3
+   ]
+  },
+  {
+   "a": "barge und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort und so weiter und so fort ",
+   "b": "ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ja ",
+   "ids": [
+    2,
+    5451,
+    948,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    615,
+    841,
+    4681,
+    615,
+    841,
+    5537,
+    3,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    685,
+    3
+   ]
+  },
+  {
+   "a": "barge kurz",
+   "b": "Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, Das ist ein sehr langer Einwurf, ",
+   "ids": [
+    2,
+    5451,
+    948,
+    7125,
+    3,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    765,
+    3481,
+    15899,
+    2109,
+    33832,
+    16,
+    1057,
+    772,
+    3
+   ]
+  },
+  {
+   "a": "turn",
+   "b": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+   "ids": [
+    2,
+    5862,
+    3,
+    1,
+    69,
+    3
+   ]
+  }
+ ]
+}

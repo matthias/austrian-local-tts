@@ -128,6 +128,35 @@ cd swift && swift run -c release apptor-say "Eine Melange, bitte." --voice male 
 
 `--bench [--runs N]`, `--memory`, `--no-vocos`, `--no-dictionaries`, `--threads N`, `--voice-dir DIR`.
 
+### Voice chat
+
+`Sources/ApptorTTS/VoiceChat` is the port of the web voice chat (`core/src/voice-chat`): the ear (Silero VAD,
+flash-turn as turn decider, barge-in, echo check), the splitter and `VoiceChat`. Its parts are protocols (`Vad`,
+`Recognizer`, `Decider`, `Dialogue`, `ChatVoice`, `AudioOut`); the system's parts need iOS 26 / macOS 26:
+
+- `AppleDialogue`: the system's language model (FoundationModels, Apple Intelligence), on the device. The prompt
+  (`ChatPrompt`) asks for short spoken answers in standard German, never dialect.
+- `AppleRecognizer`: the system's speech recognition (`SpeechTranscriber`, de_AT), on the device.
+- `ChatAudio`: microphone and playback on one `AVAudioEngine`, with the system's echo cancellation.
+- `ApptorVoice`: apptor's voice reads the answers.
+
+`scripts/prepare-voice.sh --flash-turn` also copies `silero_vad.onnx` and flash-turn into `Demo/Voice`; without
+them the chat uses a level VAD and ends a turn after 1.1 s of silence.
+
+The demo's "Gespräch" screen runs the chat (microphone and speech recognition permissions). The demo also offers the
+system's German voice, Anna (Premium) when it is downloaded, next to apptor's two, for reading and in the chat
+(`Demo/ApptorDemo/SystemVoice.swift`).
+
+`apptor-chat` (macOS 26) runs the chat without a person: a test speaker (the other apptor voice) says the questions.
+
+```bash
+cd swift && swift run -c release apptor-chat --say "Was ist ein Fiaker?" --say "Und wie teuer ist eine Fahrt?" --out chat.wav --verbose
+```
+
+`--mic`, `--type`, `--barge TEXT`, `--barge-after S`, `--echo LEVEL`, `--asr apple|URL`, `--decider DIR|none`,
+`--vad FILE|energy`, `--voice male|female`. It prints the time from the end of each question to the voice; on this
+Mac it was 3.1–5.9 s, measured under heavy load (load average 135–300).
+
 ## Tests
 
 ```bash

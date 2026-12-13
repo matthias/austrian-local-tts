@@ -168,6 +168,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Apptor Demo";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Im Gespräch hört die App dir zu. Der Ton bleibt auf dem Gerät.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Im Gespräch wird Gesprochenes auf dem Gerät in Text verwandelt.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -197,6 +199,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Apptor Demo";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Im Gespräch hört die App dir zu. Der Ton bleibt auf dem Gerät.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Im Gespräch wird Gesprochenes auf dem Gerät in Text verwandelt.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

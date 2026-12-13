@@ -53,6 +53,7 @@ final class ORTSession: @unchecked Sendable {
     private let session: OpaquePointer
     private let memory: OpaquePointer
     let inputNames: [String]
+    let outputNames: [String]
 
     /// threads: intra-op threads (0: ONNX Runtime's default, one per performance core).
     init(path: URL, threads: Int = 0, arena: Bool = false) throws {
@@ -83,6 +84,15 @@ final class ORTSession: @unchecked Sendable {
             _ = api.pointee.AllocatorFree(allocator, name)
         }
         inputNames = names
+        try check(api.pointee.SessionGetOutputCount(self.session, &count))
+        names = []
+        for i in 0..<count {
+            var name: UnsafeMutablePointer<CChar>?
+            try check(api.pointee.SessionGetOutputName(self.session, i, allocator, &name))
+            names.append(String(cString: name!))
+            _ = api.pointee.AllocatorFree(allocator, name)
+        }
+        outputNames = names
     }
 
     deinit {
