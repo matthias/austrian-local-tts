@@ -3,8 +3,8 @@
 This repo collects and refines various efforts in the community to provide a local and free text to speech (TTS)
 solution for Austrian German: the text is read aloud on the device, with no server and no account. It combines
 [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) v0.2 by apptor (with its own
-letters-to-phonemes model, front end `apptor-tts.js` and Vocos post-filter), the sentence splitting of
-[tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) by marselnenaj, ONNX Runtime (Web and native) to run the
+letters-to-phonemes model, front end `apptor-tts.js` and Vocos post-filter), the sentence splitting and the faster
+ONNX export of [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) by marselnenaj, ONNX Runtime (Web and native) to run the
 models, and pronunciation dictionaries from German Wiktionary (via kaikki.org), CMUdict and SALB "Leo", an Austrian
 lexicon. In addition we handle special cases for dates (Jänner), ordinals, Roman numerals, amounts in Euro and Cent,
 numbers as said on Ö1 (thousands dots, 12.26 Uhr, results like 6:5, year ranges, 1960er, Ö1, CO2), abbreviations
@@ -93,8 +93,8 @@ The web and Swift versions give the model the same input for the same text (`swi
   GmbH; `core/data/abbreviations-de.json` and a rule for the ones it does not list; a word in capitals it does not
   spell goes to the model as if only its first letter were a capital: NATO, ZIB, WIEN), then English words from
   CMUdict (any case: WordPress, Dropbox), then the letters-to-phonemes model. By default the widget loads
-  `anglicisms-de`, `leo-at` and `en-cmudict` (3.9 MB, about 0.9 MB compressed); the full Wiktionary dictionary
-  (27.7 MB) only on request.
+  `wiktionary-frequent-de` (Wiktionary's 50,000 most frequent words), `anglicisms-de`, `leo-at` and `en-cmudict`
+  (7.0 MB, about 1.8 MB compressed); all of Wiktionary (27.7 MB) only on request.
 
 ## Credits
 
@@ -104,11 +104,11 @@ This project puts other people's work in front of readers. Thank you:
 |---|---|---|
 | [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) v0.2: the voice, its letters-to-phonemes model, front end (`apptor-tts.js`) and Vocos post-filter. [Try it](https://tiny-tts.apptor.at) | [apptor](https://apptor.at) | Apache-2.0 (Vocos: MIT) |
 | [tiny-voca](https://github.com/n4ze3m/tiny-voca): the model architecture apptor's voice is built on | n4ze3m | Apache-2.0 |
-| [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de): German tiny-voca; our sentence splitting is ported from it | marselnenaj | Apache-2.0 |
+| [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de): German tiny-voca; our sentence splitting is ported from it, and its ONNX exporter makes the graph we run apptor's weights in (about twice as fast) | marselnenaj | Apache-2.0 |
 | [Vocos](https://github.com/gemelo-ai/vocos): the post-filter apptor fine-tuned | Gemelo AI | MIT |
 | [Mozilla Common Voice](https://commonvoice.mozilla.org): Austrian recordings the accent was trained on | Common Voice contributors | CC0 |
 | [ONNX Runtime](https://onnxruntime.ai) (Web and native): runs the models | Microsoft | MIT |
-| [German Wiktionary](https://de.wiktionary.org) via [kaikki.org](https://kaikki.org) / wiktextract: `wiktionary-de`, `anglicisms-de` | Wiktionary contributors; Tatu Ylonen | CC BY-SA 4.0 |
+| [German Wiktionary](https://de.wiktionary.org) via [kaikki.org](https://kaikki.org) / wiktextract: `wiktionary-de`, `wiktionary-frequent-de`, `anglicisms-de` | Wiktionary contributors; Tatu Ylonen | CC BY-SA 4.0 |
 | [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict): `en-cmudict` | Carnegie Mellon University | BSD-2-Clause |
 | [SALB](https://github.com/m-toman/SALB) "Leo" Austrian lexicon: `leo-at` | Markus Toman, Michael Pucher (FTW Vienna) | BSD-style |
 

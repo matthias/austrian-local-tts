@@ -14,7 +14,8 @@ public struct PieceTiming: Sendable {
     public var vocosMs: Double
 }
 
-/// Speech model + Vocos post-filter, then the tail trim and peak limit of apptor-tts.js Voice.speak.
+/// Speech model + Vocos post-filter, the overtones softened (Overtones.swift), then the tail trim and peak limit of
+/// apptor-tts.js Voice.speak.
 final class Synthesizer {
     let tts: ORTSession
     let vocos: ORTSession?
@@ -67,6 +68,7 @@ final class Synthesizer {
                                      ("a_imag", .tensor(k.1)), ("synth", .tensor(k.2))], outputs: ["output"], control: control)[0].values
             audio = Array(out.prefix(min(out.count, audio.count)))
         }
+        audio = Overtones.soften(audio, sampleRate: meta.sample_rate)   // less metallic; its time counts as Vocos time
         let t2 = DispatchTime.now()
         audio = Synthesizer.trimTail(audio, sampleRate: meta.sample_rate)
         let peak = audio.reduce(Float(0)) { max($0, abs($1)) }

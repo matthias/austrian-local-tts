@@ -13,13 +13,14 @@ or later) runs the `.ts` files as they are; the web widget bundles them (`apps/w
 | `src/g2p.ts` | Layers over apptor's letters-to-phonemes step: `austrianReadings` (t s → ts, sozial, erhöhen), `abbreviations` (spell or say as a word), `splitCompounds` (Kaffee\|haus\|kultur, Gaza\|streifen) |
 | `src/sentences.ts` | Sentence split (ported from tiny-voca-de): "3. März", "z. B." and "Nr. 5" stay in one sentence |
 | `src/apptor.ts` | `loadApptor`: loads the voice and wires `text.ts`, `g2p.ts`, the lexicon and the dictionaries into apptor's `apptor-tts.js`; `ApptorModel.speak` reads piece by piece. Runs in a browser worker and in Node |
+| `src/overtones.ts` | `softenOvertones`: makes the voice less metallic after the speech model and Vocos: between 1.8 and 7 kHz, most of the overtones' amplitude becomes noise with the same spectral envelope, as in a real voice |
 | `src/voice-chat/` | Real-time voice chat without DOM or Web Audio: `LocalEar` (turn-taking and barge-in, a port of flash-voice's ear), `SileroVad` / `EnergyVad`, `FlashTurn` (the decider), `Splitter` (streamed answer → pieces to speak), `VoiceChat`, OpenAI-compatible `openAIDialogue` and `httpRecognizer`. Design: [voice-chat.md](voice-chat.md) |
 | `src/apptor-tts.d.ts` | Types for apptor's `apptor-tts.js` (`vendor/apptor/`, loaded by URL at run time) |
 | `tests/sentences.json` | 78 test texts: an article, numbers, dates, money, abbreviations, compounds, Ö1 news |
 | `tests/reference.json` | What `src/` gives for each text in 4 settings (dictionaries on/off × accent 1.3/0): the text after `spokenDates`, then the symbols and stress of every piece |
 | `tests/make-reference.ts` | Writes `reference.json` by running `src/` in Node |
 | `dictionaries/` | `build_*.py`: the pronunciation dictionaries of the release [dictionaries-1](https://github.com/matthias/austrian-local-tts/releases/tag/dictionaries-1) (Wiktionary, anglicisms, Leo, CMUdict) and `data/abbreviations-de.json` |
-| `fetch.sh` | Downloads into `models/` and `vendor/` (gitignored): apptor-tiny-tts-at v0.2 from Hugging Face, `apptor-tts.js`, ONNX Runtime Web, the dictionaries, Silero VAD and flash-turn (voice chat); `manifest.py` writes `models/files.json` |
+| `fetch.sh` | Downloads into `models/` and `vendor/` (gitignored): apptor-tiny-tts-at v0.2 from Hugging Face, its speech model as `apptor-tiny-tts-at.fast.onnx` from the release [apptor-fast-1](https://github.com/matthias/austrian-local-tts/releases/tag/apptor-fast-1) (apptor's weights in tiny-voca-de's faster graph, made by `tools/own-voice/export_fast.py`), `apptor-tts.js`, ONNX Runtime Web, the dictionaries, Silero VAD and flash-turn (voice chat); `manifest.py` writes `models/files.json` |
 
 ## Setup
 
@@ -37,7 +38,8 @@ node core/tests/make-reference.ts > core/tests/reference.json     # after a chan
    exceptions; then `abbreviations` (spelled letters or a word in capitals); English words from CMUdict (any case);
    the letters-to-phonemes model last. `splitCompounds` reads a word no list has as its known parts;
    `austrianReadings` adjusts the phones at accent 0.5 or more.
-4. The speech model gets the symbols and stress of each piece.
+4. The speech model gets the symbols and stress of each piece. Its audio goes through apptor's Vocos (optional) and
+   `softenOvertones`, then the tail is trimmed.
 
 ## Porting
 

@@ -19,7 +19,7 @@ Build it (`npm run build`, see Build below) and copy `apps/web/dist/` to the ser
 | `vocos` | on | `off` leaves out the Vocos post-filter (the voice sounds buzzy without it) |
 | `voice` | `male` | `male` or `female` at the first visit |
 | `speed` | `1` | first visit only (afterwards the visitor's own choice, saved in the browser, wins): tempo as shown, 0.7–1.6 (steps of 0.1), at the first visit. The model's speed input is this times `BASE_SPEED` (1.15, exported by tts-reader.js): the model's own 1.0 sounds slow, so "1,0×" is 1.15 for the model and the range is 0.8–1.84 (both apptor voices render cleanly up to 2.0). A saved speed keeps its shown value |
-| `base` | the folder of `tts-reader.js` | URL of the folder that holds `models/` and `vendor/` (e.g. a WordPress uploads folder) |
+| `base` | the folder of `tts-reader.js` | URL of the folder that holds `models/` and `vendor/` (e.g. a WordPress uploads folder); `data/` (lexicon, abbreviations) is always read next to `tts-reader.js` and `tts-worker.js` |
 | `ep` | `auto` | `webgpu`, `wasm` or `auto` (WebGPU if there is an adapter) |
 | `highlight` | on | `off`: do not mark the sentence being read (CSS Custom Highlight API, the page's DOM is not changed) |
 | `lang` | the page's `lang` | `en` for English labels |
@@ -129,8 +129,8 @@ Test page: `widget-test.html` (its sidebar switches the look, control and `prelo
 apptor's letters-to-phonemes model imitates eSpeak NG, mistakes included (Melange, Legende, Musiker, Milchschaum),
 and reads English words as German. Word lists go in front of it. `core/fetch.sh` downloads them from the release
 [dictionaries-1](https://github.com/matthias/austrian-local-tts/releases/tag/dictionaries-1). Without a `dictionary` attribute
-the widget loads `anglicisms-de`, `leo-at` and `en-cmudict`; `dictionary="none"` loads none; a list replaces the
-default:
+the widget loads `wiktionary-frequent-de`, `anglicisms-de`, `leo-at` and `en-cmudict` (7.0 MB, 1.8 MB gzipped);
+`dictionary="none"` loads none; a list replaces the default, here all of Wiktionary in place of its frequent words:
 
 ```html
 <tts-reader dictionary="models/wiktionary-de.json models/anglicisms-de.json models/leo-at.json models/en-cmudict.json"></tts-reader>
@@ -138,6 +138,7 @@ default:
 
 | File | Built by | Words | Size (raw / gzip) | Default | Source, licence |
 |---|---|---|---|---|---|
+| `models/wiktionary-frequent-de.json` | `core/dictionaries/build_frequent.py` | the 50,000 entries of `wiktionary-de` for the most frequent words by [wordfreq](https://github.com/rspeer/wordfreq) (97% of the frequency of all its entries), plus its 106k known words | 3.2 MB / 0.96 MB | yes | German Wiktionary via kaikki.org, CC BY-SA 4.0 |
 | `models/anglicisms-de.json` | `core/dictionaries/build_anglicisms.py` | 4,964 words of English origin with their forms (Server, App, Widget, Cookie, Podcast) | 0.19 MB / 0.05 MB | yes | German Wiktionary via kaikki.org, CC BY-SA 4.0 |
 | `models/leo-at.json` | `core/dictionaries/build_leo.py` | 12,433 of 2+ syllables (Leo stresses every one-syllable word), Austrian standard | 0.47 MB | yes | "Leo" of [SALB](https://github.com/m-toman/SALB) (Toman & Pucher, FTW Vienna), BSD-style |
 | `models/en-cmudict.json` | `core/dictionaries/build_english.py` | 98,184 English words that German Wiktionary does not list (WordPress, Dropbox, Firefox), in German phones; `"_fallback"` | 3.2 MB / 0.73 MB | yes | [CMUdict](https://github.com/cmusphinx/cmudict), BSD-2-Clause |
@@ -150,4 +151,4 @@ English fallback words are never split. `build_dictionary.py` needs a checkout o
 [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de) for its eSpeak NG comparison, `build_anglicisms.py` and
 `build_english.py` the kaikki.org extract (see the docstrings). A site that serves the Wiktionary files shares them
 under CC BY-SA 4.0 and credits Wiktionary; the widget's settings dialog names the voice and the dictionaries. Test
-page: `widget-test.html?dict` (adds the full Wiktionary dictionary).
+page: `widget-test.html?dict` (all of Wiktionary in place of its frequent words).

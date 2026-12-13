@@ -34,18 +34,18 @@ apps/swift/scripts/prepare-voice.sh
 
 Copies the model files from `core/models/apptor/` (made by `core/fetch.sh`, Hugging Face revision e28eb444) and
 `core/data/lexicon-at.json` and `abbreviations-de.json` into `apps/swift/Demo/Voice/`, and turns the dictionaries in
-`core/models/` into dictionary tables (`*.aptb`, Node 18+). The folder is 60 MB:
+`core/models/` into dictionary tables (`*.aptb`, Node 18+). The folder is 52 MB:
 
 | File | Size | What |
 |---|---|---|
-| apptor-tiny-tts-at.onnx + .json | 21.4 MB | speech model |
+| apptor-tiny-tts-at.fast.onnx + apptor-tiny-tts-at.json | 19.6 MB | speech model (apptor's weights in tiny-voca-de's graph, `tools/own-voice/export_fast.py`) |
 | apptor-vocos-de.int8.onnx | 16.7 MB | Vocos post-filter (optional) |
 | apptor-g2p-de.onnx + .json | 12.4 MB | letters-to-phonemes BiGRU for unknown words |
 | exceptions-de.json, austrian-de.json, frontend-de.json | 25 KB | apptor's exception words, Austrian forms, number/abbreviation tables |
 | lexicon-at.json | 0.4 KB | the project's own lexicon (Melange...) |
-| wiktionary-de.aptb | 9.0 MB | 528,064 words |
+| wiktionary-frequent-de.aptb | 0.9 MB | 50,000 words (Wiktionary's most frequent; core/dictionaries/build_frequent.py) |
 | leo-at.aptb | 0.2 MB | 12,433 Austrian words |
-| known.aptb | 3.5 MB | 628,450 known words for compound splitting |
+| known.aptb | 0.9 MB | 156,139 known words for compound splitting |
 
 The tables are memory-mapped: opening one reads its header, a lookup reads one block of 32 entries. Without
 `dictionaries` the voice uses apptor's own exceptions and its letters-to-phonemes model only (as the web version
@@ -176,7 +176,8 @@ execution provider did not take the speech model ("Error in building plan", 150 
 the model weights and a check against the original, for a model that is already many times faster than real time on
 the CPU.
 
-Measured with `apptor-say --bench` / `--memory`, Release, Apple M4 (macOS). **The Mac was under heavy load from other
+Measured with `apptor-say --bench` / `--memory`, Release, Apple M4 (macOS), with apptor's own graph (before
+`apptor-tiny-tts-at.fast.onnx`, which made the same runs about 1.2× faster on an equally loaded Mac). **The Mac was under heavy load from other
 work (load average 30–60) during the runs below; a later run at load average 138 was 3–5× slower and is not used.
 Treat them as lower bounds and measure again on an idle machine and on a device.**
 
@@ -196,7 +197,7 @@ Size on disk:
 
 | | |
 |---|---|
-| Voice folder | 60 MB (model files 50 MB, tables 12.6 MB) |
+| Voice folder | 52 MB (model files 48.6 MB, tables 3.2 MB) |
 | iOS demo app (arm64, Release, unsigned) | 98 MB: Voice 60 MB, executable 40 MB (26 MB stripped; ORT is linked statically) |
 | macOS demo app | 106 MB (ORT as a 45 MB dylib, not stripped) |
 
@@ -207,8 +208,8 @@ Size on disk:
 | apptor-tiny-tts-at v0.2 by [apptor](https://apptor.at) (speech model, letters-to-phonemes model, exception tables; built on [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m) | Apache-2.0; the model card says commercial use is allowed | Ship the licence text and credit apptor; no NOTICE file exists. Training data: Common Voice German (CC0) and synthetic voices made with Qwen3-TTS (Apache-2.0); the letters-to-phonemes model was trained on eSpeak NG readings (the model, not eSpeak, ships). |
 | apptor-vocos-de.int8 | MIT (fine-tuned from charactr/vocos-mel-24khz) | Ship the MIT notice. |
 | ONNX Runtime 1.32.0 | MIT, plus third-party notices | Ship `Vendor/onnxruntime-LICENSE.txt` and `onnxruntime-ThirdPartyNotices.txt`. |
-| wiktionary-de.aptb (from de.wiktionary via kaikki.org) | CC BY-SA 4.0 | Credit Wiktionary (e.g. "Pronunciations from Wiktionary, CC BY-SA 4.0" with a link) in the app's acknowledgements. The table is a derived work: it must stay available under CC BY-SA 4.0. This applies to the data file, not to the app's code. |
-| anglicisms-de.aptb (German Wiktionary, words of English origin) | CC BY-SA 4.0 | As wiktionary-de.aptb. |
+| wiktionary-frequent-de.aptb (from de.wiktionary via kaikki.org) | CC BY-SA 4.0 | Credit Wiktionary (e.g. "Pronunciations from Wiktionary, CC BY-SA 4.0" with a link) in the app's acknowledgements. The table is a derived work: it must stay available under CC BY-SA 4.0. This applies to the data file, not to the app's code. |
+| anglicisms-de.aptb (German Wiktionary, words of English origin) | CC BY-SA 4.0 | As wiktionary-frequent-de.aptb. |
 | en-cmudict.aptb (CMU Pronouncing Dictionary, github.com/cmusphinx/cmudict) | BSD-2-Clause, © 1993–2015 Carnegie Mellon University | Keep the copyright notice and licence text (`LICENSE-cmudict.txt` in the release dictionaries-1) in the acknowledgements. |
 | leo-at.aptb (Leo, SALB, FTW Vienna / University of Edinburgh, Toman & Pucher; github.com/m-toman/SALB `data/leo.rules`) | BSD-style | Keep its copyright notice and licence text in the acknowledgements. |
 | lexicon-at.json, this library | Apache-2.0 (this repository, see NOTICE) | Credit apptor for the voice ("Voice: apptor-tiny-tts-at by apptor") in the acknowledgements. |
@@ -237,7 +238,7 @@ locked.
 
 What the app has to do:
 
-1. Add the package and the `Voice` folder (60 MB; or download it once on first launch into Application Support and pass
+1. Add the package and the `Voice` folder (52 MB; or download it once on first launch into Application Support and pass
    `VoiceResources(directory:dictionaries:)`; the library itself never goes to the network).
 2. Load once at start or before the first intro: `try await ApptorTTS.load(resources:)`, keep it alive. Use
    `loadVocos = false` if memory is tight (≈ 45 MB less).

@@ -280,9 +280,10 @@ final class G2P {
         (austrian ? austrianEntry(w) : nil) ?? merged(w)
     }
 
-    /// An abbreviation said letter by letter -> its letters, each a word with a main stress; else nil.
+    /// An abbreviation said letter by letter -> its letters, each a word with a main stress; else nil. For one the
+    /// "_letters" list names, only the lexicon's reading wins (Wiktionary runs the letters of GmbH or ÖAMTC together).
     func spelled(_ w: String, _ austrian: Bool) -> [[Unit]]? {
-        if w.jsTest(G2P.NOT_SPELLED) || listed(w, austrian) != nil { return nil }
+        if w.jsTest(G2P.NOT_SPELLED) || (spell.contains(w) ? lexicon[w] != nil : listed(w, austrian) != nil) { return nil }
         let L = w.codePoints
         if !spell.contains(w) {
             if asWord.contains(w) || L.count < 2 || L.count > 6 || !L.allSatisfy({ G2P.LETTERS[$0.lowercased()] != nil }) { return nil }
@@ -319,6 +320,29 @@ final class G2P {
     private static let SHORT = "^(dom|hof|weg|see|tor|amt|rat|bad|tag|bau|eck|ort|zug|bus|bahn)\\z"
     private static let SUFFIX = "^(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end|erin|erinnen|ation|ationen|ismus|ität|ster|sten|stem|stes|ester|esten|estem|estes)\\z"
     private static let LINKS = ["", "s", "n", "en", "es"]
+    /// a number word as apptor's number rules write it (sechsundzwanzig, einunddreißigsten): split into its numbers
+    /// (zwei|tausend|vier|und|zwanzig), not by the dictionaries (sech|sund|zwanzig), and said as one word, no pause between
+    /// the parts. Whole, the model misreads long ones (zweitausendvierundzwanzig: "v iː r").
+    private static let NUMBER = "^(?:ein|eins|zwei|drei|vier|fünf|sech|sechs|sieb|sieben|acht|neun|zehn|elf|zwölf|zwanzig|ßig|zig|hundert|tausend|und)+(?:s?te[mnrs]?)?\\z"
+    /// the numbers of a number word, first match in this order (core/src/g2p.ts NUMBER_PART)
+    private static let NUMBER_PARTS = ["zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig",
+        "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn", "hundert", "tausend", "eins", "ein",
+        "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf", "und"]
+    private static func numberParts(_ w: String) -> [Part] {
+        var parts: [Part] = [], rest = Substring(w)
+        next: while !rest.isEmpty {
+            let low = rest.lowercased()
+            for t in NUMBER_PARTS where low.hasPrefix(t) {
+                parts.append(Part(part: String(rest.prefix(t.count)), link: ""))
+                rest = rest.dropFirst(t.count)
+                continue next
+            }
+            break
+        }
+        if parts.isEmpty || (!rest.isEmpty && !String(rest).jsTest("^s?te[mnrs]?\\z", .caseInsensitive)) { return [Part(part: w, link: "")] }
+        parts[parts.count - 1].part += rest
+        return parts
+    }
     private static let LINK_UNITS: [String: [Unit]] = ["": [], "s": [Unit("s", 0)], "n": [Unit("n", 0)],
         "en": [Unit("ə", 0), Unit("n", 0)], "es": [Unit("ə", 0), Unit("s", 0)], "er": [Unit("ɜ", 0)], "r": []]
 
@@ -358,6 +382,8 @@ final class G2P {
                     defer { i -= 1 }
                     let head = L[0..<i].joined(), tail = L[i...].joined()
                     if (!link.isEmpty && !head.hasSuffix(link)) || isSuffix(tail) { continue }
+                    // a short last part that is a linking s and a short word (Arbeit|stag): the s links (Arbeits|tag)
+                    if link.isEmpty && L.count - i <= 4 && tail.jsTest("^s", .caseInsensitive) && isShort(tail.jsSlice(1)) { continue }
                     let h = link.isEmpty ? head : head.jsSlice(0, -link.jsLength)
                     if h.jsLength < 4 || !isKnown(h) { continue }
                     // a part does not end in the s of the next part's st, sp or sch when the split with that s at the
@@ -390,6 +416,7 @@ final class G2P {
 
     private func split(_ w: String, _ austrian: Bool) -> Split {
         let L = w.codePoints
+        if w.jsTest(G2P.NUMBER, .caseInsensitive) { return .fresh(G2P.numberParts(w)) }
         if L.count < 8 { return .fresh([Part(part: w, link: "")]) }
         if let e = entry(w, austrian) {                   // listed: only a marked compound, into known parts
             if !e.contains("ˌ") { return .fresh([Part(part: w, link: "")]) }
@@ -458,7 +485,8 @@ final class G2P {
                 parts.append(contentsOf: subParts)
             }
             if parts.count > 1 || !parts[0].link.isEmpty {
-                out.append(contentsOf: try compoundUnits(parts, true) { try self.word($0, $1) })
+                let u = try compoundUnits(parts, true) { try self.word($0, $1) }
+                if w.jsTest(G2P.NUMBER, .caseInsensitive) { out.append(u.flatMap { $0 }) } else { out.append(contentsOf: u) }
             } else {
                 for u in [try word(w, true)] where !u.isEmpty { out.append(u) }
             }

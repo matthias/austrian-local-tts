@@ -39,7 +39,7 @@ interface SentenceRef { sentence: string; spoken: string; pieces: { symbols: str
 const out = { generated: "core/tests/make-reference.ts", settings: [] as { dictionaries: boolean; accent: number; texts: SentenceRef[][] }[] };
 for (const dictionaries of [true, false]) {
   for (const accent of [1.3, 0]) {
-    const dicts = dictionaries ? ["models/wiktionary-de.json", "models/anglicisms-de.json", "models/leo-at.json", "models/en-cmudict.json"].map((p) => json(p) as Promise<Dictionary>) : [];
+    const dicts = dictionaries ? ["models/wiktionary-frequent-de.json", "models/anglicisms-de.json", "models/leo-at.json", "models/en-cmudict.json"].map((p) => json(p) as Promise<Dictionary>) : [];
     const model = await loadApptor({ ort, base: root.href, download: async (p) => bytes(p), json, status: () => {},
       ep: "wasm", vocosEp: "wasm", vocos: false, lexicon: lex, dictionaries: Promise.all(dicts) });
     const voice = model.voice, austrian = accent >= 0.5;

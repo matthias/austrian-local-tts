@@ -93,7 +93,7 @@
     <h1>Die Wiener Kaffeehauskultur</h1>
     <p class="meta">Von der Redaktion · 3. März 2024</p>
     <tts-reader selector="article" exclude=".ad"></tts-reader>
-    <script>/* ?dict: with the Wiktionary and Leo dictionaries */
+    <script>/* ?dict: with all of Wiktionary in place of its frequent words */
       if (new URLSearchParams(location.search).has("dict")) document.querySelector("tts-reader").setAttribute("dictionary", "models/wiktionary-de.json models/anglicisms-de.json models/leo-at.json models/en-cmudict.json");</script>
     <p>Wer in Wien ein Kaffeehaus betritt, bestellt selten einfach nur einen Kaffee. Man wählt zwischen Melange,
       Einspänner und kleinem Braunen, und der Ober bringt dazu ganz selbstverständlich ein Glas Wasser.<sup>1</sup>
@@ -148,7 +148,7 @@
     </script>
     <form id="look" class="panel">
       <h3>Darstellung</h3>
-      <fieldset><legend>Knopf</legend>
+      <fieldset><legend>Button</legend>
         <label class="row">Symbol <input type="checkbox" class="switch" name="icon" checked></label>
         <label class="row">Beschriftung <input type="checkbox" class="switch" name="label" checked></label></fieldset>
       <fieldset><legend>Bedienelemente</legend>
@@ -231,8 +231,8 @@
       };
 
       const box = document.querySelector("#code"), code = box.querySelector("code"), copy = box.querySelector(".copy");
-      const HINT = {element: "Ein Modul und das Element dort, wo der Knopf stehen soll. web/ mit models/ und vendor/ liegt unter /tts/.",
-        embed: "Ein klassisches Script, z. B. im Kopf der Seite: es setzt den Knopf vor das erste Element, das data-selector trifft."};
+      const HINT = {element: "Ein Modul und das Element dort, wo der Button stehen soll. web/ mit models/ und vendor/ liegt unter /tts/.",
+        embed: "Ein klassisches Script, z. B. im Kopf der Seite: es setzt den Button vor das erste Element, das data-selector trifft."};
       const FIRST = "voice und speed gelten nur beim ersten Besuch: danach zählt, was der Besucher selbst gewählt hat (gespeichert im Browser).";
       let kind = "element", plain = "";
       const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

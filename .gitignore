@@ -19,3 +19,4 @@ tools/measure/models/
 tools/measure/venv
 tools/measure/*.log
 apps/web/dist/
+core/dictionaries/.venv/

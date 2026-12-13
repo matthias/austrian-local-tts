@@ -17,7 +17,7 @@ on any site. Speech is made inside the browser; no page text and no request leav
 
 Needs Node with the repository's packages (`npm install` at the top: esbuild) and the files of `core/fetch.sh` (models,
 ONNX Runtime and the dictionaries) under `core/models` and `core/vendor`. Output: `dist/chrome`, `dist/firefox`, `dist/safari`
-(120 MB each, not in git). `./build.sh chrome` builds one. Nothing under `apps/web/` or `core/` is changed; run the
+(about 100 MB each, not in git). `./build.sh chrome` builds one. Nothing under `apps/web/` or `core/` is changed; run the
 build again after either changes.
 
 | In `dist/<browser>/` | From | Size |
@@ -26,7 +26,7 @@ build again after either changes.
 | `background.js`, `host.js`, `ai.js`, `host.html` (`background.html`: Firefox, Safari) | `src/` | 13 kB |
 | `web/tts-worker.js` (with `tts-cache.ts` and `core/src/`: `apptor.ts`, `text.ts`, `g2p.ts`), `web/player.js`; `web/data/` (`lexicon-at.json`, `abbreviations-de.json`) | `apps/web/src/` (esbuild bundles) and `core/data/`, unchanged | 60 kB |
 | `web/models/apptor/` | speech model, letters-to-phonemes model, Vocos | 48 MB |
-| `web/models/wiktionary-de.dict`, `leo-at.json` | the two dictionaries (`.dict` is `wiktionary-de.json` renamed: Mozilla's linter refuses a JSON file of that size) | 28 MB |
+| `web/models/wiktionary-frequent-de.dict`, `anglicisms-de.json`, `leo-at.json`, `en-cmudict.dict` | the widget's default dictionaries (`.dict` is `.json` renamed: Mozilla's linter refuses a JSON file of that size) | 7 MB |
 | `web/vendor/` | onnxruntime-web: WebGPU build (29 MB WASM) and WASM-only build (15 MB) | 43 MB |
 
 ## Install

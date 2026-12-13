@@ -6,7 +6,7 @@ import XCTest
 func voiceDirectory() throws -> URL {
     if let p = ProcessInfo.processInfo.environment["APPTOR_VOICE"] { return URL(fileURLWithPath: p) }
     let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Demo/Voice").standardized
-    guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("apptor-tiny-tts-at.onnx").path) else {
+    guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("apptor-tiny-tts-at.fast.onnx").path) else {
         throw XCTSkip("no voice folder at \(dir.path): run apps/swift/scripts/prepare-voice.sh")
     }
     return dir
@@ -106,7 +106,7 @@ final class FrontEndTests: XCTestCase {
 
     func testWordTable() throws {
         let dir = try voiceDirectory()
-        let t = try WordTable(url: dir.appendingPathComponent("wiktionary-de.aptb"))
+        let t = try WordTable(url: dir.appendingPathComponent("wiktionary-frequent-de.aptb"))
         XCTAssertEqual(t.phones("Hallo"), "h a l oːˈ")
         XCTAssertNil(t.phones("Hallox"))
         let known = try WordTable(url: dir.appendingPathComponent("known.aptb"))

@@ -6,6 +6,7 @@
 
 import { spokenDates } from "./text.ts";
 import { abbreviations, austrianReadings, bareWord, splitCompounds } from "./g2p.ts";
+import { softenOvertones } from "./overtones.ts";
 
 import type * as Apptor from "./apptor-tts.d.ts";
 import type { G2PMeta, Lexicon, Ort, Piece, Unit, VoiceMeta } from "./apptor-tts.d.ts";
@@ -23,11 +24,12 @@ export type Dictionary = Record<string, string | boolean>;
 
 export interface LoadOptions {
   ort: Ort;
-  /** where models/, vendor/ and data/ are */
+  /** where models/ and vendor/ are (apptor-tts.js is imported from here) */
   base: string | URL;
   /** path relative to base -> bytes (the widget reads them through its cache); label: a status line */
   download: (path: string, label: string) => Promise<Uint8Array | ArrayBuffer>;
-  /** path relative to base -> parsed JSON */
+  /** path -> parsed JSON: models/... relative to base; data/... (this repository's core/data) where the caller keeps it
+   *  (the widget: next to its scripts) */
   json: (path: string) => Promise<unknown>;
   status: (text: string) => void;
   ep: Backend;
@@ -47,7 +49,8 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
     json(dir + "austrian-de.json") as Promise<Lexicon>, json("data/abbreviations-de.json") as Promise<AbbreviationLists>,
     json(dir + "apptor-g2p-de.json") as Promise<G2PMeta>, json(dir + "apptor-tiny-tts-at.json") as Promise<VoiceMeta>,
     download(dir + "apptor-g2p-de.onnx", "Lade apptor-G2P"),
-    download(dir + "apptor-tiny-tts-at.onnx", "Lade apptor-tiny-tts-at"),
+    // apptor's weights in tiny-voca-de's graph (tools/own-voice/export_fast.py): same inputs, outputs and speech, about twice as fast
+    download(dir + "apptor-tiny-tts-at.fast.onnx", "Lade apptor-tiny-tts-at"),
     withVocos ? download(dir + "apptor-vocos-de.int8.onnx", "Lade apptor-Vocos") : null,
   ]);
   const options = (e: Backend) => ({executionProviders: [e], graphOptimizationLevel: "all" as const, logSeverityLevel: 3 as const});
@@ -82,7 +85,7 @@ export async function loadApptor({ort, base, download, json, status, ep, vocosEp
   const g2p = new G2P(ort, await session(g2pBytes, "wasm"), g2pMeta, lookup, austrianTable);
   austrianReadings(g2p);
   if (known.size) splitCompounds(g2p, known);
-  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w]);
+  abbreviations(g2p, abbreviationLists, known, (w, au) => (au && austrianTable[w]) || merged[w], (w) => Object.hasOwn(lexicon, w));
   const voice = new Voice(ort, await session(ttsBytes, ep), meta, makeFrontEnd(F, g2p));
   if (vocosBytes) { status("Starte apptor-Vocos"); voice.setVocos(await session(vocosBytes, vocosEp)); }
   return new ApptorModel(ort, voice, meta, trimTail, (text, au) => spokenDates(text, au, cardinal, ordinal));
@@ -99,6 +102,8 @@ export interface SpeakOptions {
   pitch?: number;
   speed?: number;
   vocos?: boolean;
+  /** false: the overtones stay as the model makes them (overtones.ts); default true */
+  soften?: boolean;
   cancelled?: () => boolean | Promise<boolean>;
   /** gap: seconds of silence before this piece */
   onPiece: (audio: Float32Array, sentence: string, stats: PieceStats, gap: number) => void;
@@ -124,7 +129,7 @@ export class ApptorModel {
 
   /** Voice.speak, one sentence at a time: onPiece(audio, text, stats, gap) for every piece. cancelled() may return a
    *  promise (the worker's lets queued messages in first); it is asked before every piece and before Vocos. */
-  async speak(text: string, {voice = 0, accent = 1, melody = 1, pitch = 0, speed = 1, vocos = true, cancelled = () => false, onPiece}: SpeakOptions): Promise<void> {
+  async speak(text: string, {voice = 0, accent = 1, melody = 1, pitch = 0, speed = 1, vocos = true, soften = true, cancelled = () => false, onPiece}: SpeakOptions): Promise<void> {
     const T = this.ort.Tensor, f = (v: number) => new T("float32", Float32Array.of(v), [1]);
     const austrian = accent >= 0.5;
     // dates first: "3. März" must not be cut after "3."; a one- or two-digit number with a dot inside a sentence is an ordinal
@@ -154,6 +159,7 @@ export class ApptorModel {
             a_real: copy(k.a_real), a_imag: copy(k.a_imag), synth: copy(k.synth)})).output.data as Float32Array;
           audio = out.slice(0, Math.min(out.length, audio.length));
         }
+        if (soften) audio = softenOvertones(audio, this.sampleRate);   // less metallic; its time counts as Vocos time
         const t3 = performance.now();
         audio = this.trimTail(audio, this.sampleRate);
         let peak = 0; for (const v of audio) peak = Math.max(peak, Math.abs(v));
